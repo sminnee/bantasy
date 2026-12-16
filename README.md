@@ -182,7 +182,7 @@ A trap ban holds one exact address, or one IPv4 prefix (a range trap ban, below)
 For each trap ban, bantasy logs one JSON line to stdout:
 
 ```json
-{"plugin":"bantasy","event":"trap","clientIp":"192.0.2.20","id":"repo:php-probe","banSeconds":86400,"expires":"2026-11-16T03:00:00Z","reason":"PHP scanner","middleware":"bantasy@file"}
+{"otel.scope.name":"bantasy","event.name":"bantasy.trap","bantasy.middleware":"bantasy@file","client.address":"192.0.2.20","bantasy.rule.id":"repo:php-probe","bantasy.rule.reason":"PHP scanner","bantasy.ban.seconds":86400,"bantasy.ban.expires":"2026-11-16T03:00:00Z"}
 ```
 
 To undo a trap ban, run `bantasy unban 192.0.2.20`. It writes a pardon to the dynamic rule file, with `added` set to the current time:
@@ -191,9 +191,9 @@ To undo a trap ban, run `bantasy unban 192.0.2.20`. It writes a pardon to the dy
 {"id":"ops:pardon:192.0.2.20","kind":"ip","match":"192.0.2.20","action":"pardon","source":"ops","added":"2026-11-15T03:00:00.123456789Z","expires":"2026-11-16T03:00:00.123456789Z"}
 ```
 
-At the next request from the IP, bantasy removes each trap ban set before `added`, and logs a `pardon` line with the pardon's `id` and the trap rule's `id` in `cause`. A later trap rule match bans the IP again, so you can test a trap more than once. A pardon with an `added` more than 5 minutes after the pod's clock lifts nothing, and bantasy logs a warning when it loads. A pardon does not lift a ban, so `unban` also removes the bans with the same match. [ADR 0002](docs/adr/0002-pardon-and-default-rule-files.md) gives the reasons.
+At the next request from the IP, bantasy removes each trap ban set before `added`, and logs a `bantasy.pardon` line with the pardon's `id` in `bantasy.rule.id` and the trap rule's `id` in `bantasy.cause`. A later trap rule match bans the IP again, so you can test a trap more than once. A pardon with an `added` more than 5 minutes after the pod's clock lifts nothing, and bantasy logs a warning when it loads. A pardon does not lift a ban, so `unban` also removes the bans with the same match. [ADR 0002](docs/adr/0002-pardon-and-default-rule-files.md) gives the reasons.
 
-To make a trap ban shared and lasting, an external writer can turn this line into a ban in a rule file, with `cause` set to the trap rule's `id`.
+To make a trap ban shared and lasting, an external writer can turn this line into a ban in a rule file, with the rule field `cause` set to the trap rule's `id`.
 
 ### Range trap bans
 
@@ -212,10 +212,10 @@ Each pod counts only the trap bans in its own table. With several pods, each pod
 
 A range trap ban also blocks real users who share the prefix, for example behind Cloudflare WARP or iCloud Private Relay. An allow rule passes them, and it is the lasting fix. A pardon of any IP in the prefix lifts the whole range trap ban: `bantasy unban <ip>` lifts it at that IP's next request. When that IP also has its own trap ban, the first request lifts the IP's trap ban and the next request lifts the range trap ban. The next trap in the prefix can set a new range trap ban, and the pardon does not lift it.
 
-For each range trap ban, bantasy logs one line. `clientIp` is the IP that reached the threshold, and `ips` is the number of trap-banned IPs in the prefix:
+For each range trap ban, bantasy logs one line. `client.address` is the IP that reached the threshold, and `bantasy.ban.ips` is the number of trap-banned IPs in the prefix:
 
 ```json
-{"plugin":"bantasy","event":"range-trap","middleware":"bantasy@file","clientIp":"104.28.219.200","range":"104.28.219.0/24","ips":4,"id":"repo:php-probe","banSeconds":86400,"expires":"2026-11-16T03:00:00Z"}
+{"otel.scope.name":"bantasy","event.name":"bantasy.range_trap","bantasy.middleware":"bantasy@file","client.address":"104.28.219.200","bantasy.ban.range":"104.28.219.0/24","bantasy.ban.ips":4,"bantasy.rule.id":"repo:php-probe","bantasy.ban.seconds":86400,"bantasy.ban.expires":"2026-11-16T03:00:00Z"}
 ```
 
 ## Log lines
@@ -225,20 +225,41 @@ bantasy logs one JSON object per line to stdout. It leaves out fields with an em
 A block, when `logBlocks` is on:
 
 ```json
-{"plugin":"bantasy","event":"block","middleware":"bantasy@file","action":"block","kind":"ip","match":"203.0.113.7","id":"ops:203.0.113.7","cause":"smartypants:email-domain:spam.example","reason":"sign-up abuse","source":"ops","clientIp":"203.0.113.7","uri":"/signup"}
+{"otel.scope.name":"bantasy","event.name":"bantasy.block","bantasy.middleware":"bantasy@file","bantasy.action":"block","bantasy.rule.kind":"ip","bantasy.rule.match":"203.0.113.7","bantasy.rule.id":"ops:203.0.113.7","bantasy.cause":"smartypants:email-domain:spam.example","bantasy.rule.reason":"sign-up abuse","bantasy.rule.source":"ops","client.address":"203.0.113.7","url.path":"/signup","url.query":"ref=ad"}
 ```
 
-A block by a trap ban has `action` `trap-ban`, no `id`, `kind` or `match`, and the trap rule's `id` in `cause`. A block by a range trap ban also has the prefix in `range`. The trap line is shown under "Trap bans".
+A block by a trap ban has `bantasy.action` `trap-ban`, no `bantasy.rule.id`, `bantasy.rule.kind` or `bantasy.rule.match`, and the trap rule's `id` in `bantasy.cause`. A block by a range trap ban also has the prefix in `bantasy.ban.range`. The trap line is shown under "Trap bans".
 
 A pardon:
 
 ```json
-{"plugin":"bantasy","event":"pardon","middleware":"bantasy@file","clientIp":"192.0.2.20","id":"ops:pardon:192.0.2.20","cause":"repo:php-probe"}
+{"otel.scope.name":"bantasy","event.name":"bantasy.pardon","bantasy.middleware":"bantasy@file","client.address":"192.0.2.20","bantasy.rule.id":"ops:pardon:192.0.2.20","bantasy.cause":"repo:php-probe"}
 ```
 
-A pardon that lifts a range trap ban also has the prefix in `range`.
+A pardon that lifts a range trap ban also has the prefix in `bantasy.ban.range`.
 
-A rule-file problem has `level` (`info`, `warn` or `error`), `file` and `msg`.
+A rule-file problem or load result has `severity_text` (`INFO`, `WARN` or `ERROR`), `file.path` and `body`.
+
+### Field names
+
+Field names follow the [OpenTelemetry semantic conventions](https://opentelemetry.io/docs/specs/semconv/) where one exists. Fields that only bantasy uses have the `bantasy.` prefix. `url.path` is the path as sent, and `url.query` is the query with no `?`. In `url.query`, the value of each `AWSAccessKeyId`, `Signature`, `sig` and `X-Goog-Signature` parameter is `REDACTED`.
+
+Earlier versions used other names. Change saved log queries, dashboards and alerts as follows:
+
+| Old | New |
+|---|---|
+| `plugin` | `otel.scope.name` |
+| `event` (`block`, `trap`, `range-trap`, `pardon`) | `event.name` (`bantasy.block`, `bantasy.trap`, `bantasy.range_trap`, `bantasy.pardon`) |
+| `middleware` | `bantasy.middleware` |
+| `clientIp` | `client.address` |
+| `uri` | `url.path` and `url.query` |
+| `id`, `kind`, `match`, `reason`, `source` | `bantasy.rule.id`, `bantasy.rule.kind`, `bantasy.rule.match`, `bantasy.rule.reason`, `bantasy.rule.source` |
+| `cause` | `bantasy.cause` |
+| `action` | `bantasy.action` |
+| `banSeconds`, `expires` | `bantasy.ban.seconds`, `bantasy.ban.expires` |
+| `range`, `ips` | `bantasy.ban.range`, `bantasy.ban.ips` |
+| `level` (`info`, `warn`, `error`) | `severity_text` (`INFO`, `WARN`, `ERROR`) |
+| `file`, `msg` | `file.path`, `body` |
 
 ## Configuration
 

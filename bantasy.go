@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -156,22 +157,22 @@ func (b *Bantasy) trap(ip netip.Addr, r *rule) {
 	expires := now.Add(d).UTC().Format(time.RFC3339)
 	ranges := b.traps.add(ip, trapBan{expires: now.Add(d), set: now, rule: r}, now)
 
-	ev := b.event("trap")
-	ev["clientIp"] = ip.String()
-	ev["id"] = r.ID
-	ev["reason"] = r.Reason
-	ev["banSeconds"] = int(d / time.Second)
-	ev["expires"] = expires
+	ev := b.event(eventTrap)
+	ev[fieldClientAddress] = ip.String()
+	ev[fieldRuleID] = r.ID
+	ev[fieldRuleReason] = r.Reason
+	ev[fieldBanSeconds] = int(d / time.Second)
+	ev[fieldBanExpires] = expires
 	logEvent(ev)
 
 	for _, rb := range ranges {
-		ev := b.event("range-trap")
-		ev["clientIp"] = ip.String()
-		ev["range"] = rb.prefix.String()
-		ev["ips"] = rb.ips
-		ev["id"] = r.ID
-		ev["banSeconds"] = int(d / time.Second)
-		ev["expires"] = expires
+		ev := b.event(eventRangeTrap)
+		ev[fieldClientAddress] = ip.String()
+		ev[fieldBanRange] = rb.prefix.String()
+		ev[fieldBanIPs] = rb.ips
+		ev[fieldRuleID] = r.ID
+		ev[fieldBanSeconds] = int(d / time.Second)
+		ev[fieldBanExpires] = expires
 		logEvent(ev)
 	}
 }
@@ -184,13 +185,13 @@ func (b *Bantasy) pardon(ip netip.Addr, d decision) {
 		return
 	}
 
-	ev := b.event("pardon")
-	ev["clientIp"] = ip.String()
-	ev["id"] = d.lift.ID
-	ev["cause"] = d.lifted.rule.ID
+	ev := b.event(eventPardon)
+	ev[fieldClientAddress] = ip.String()
+	ev[fieldRuleID] = d.lift.ID
+	ev[fieldCause] = d.lifted.rule.ID
 
 	if d.lifted.prefix.IsValid() {
-		ev["range"] = d.lifted.prefix.String()
+		ev[fieldBanRange] = d.lifted.prefix.String()
 	}
 
 	logEvent(ev)
@@ -200,29 +201,29 @@ func (b *Bantasy) block(rw http.ResponseWriter, req *http.Request, ip netip.Addr
 	r := d.rule
 
 	if b.config.LogBlocks {
-		ev := b.event("block")
-		ev["action"] = d.action
-		ev["reason"] = r.Reason
-		ev["source"] = r.Source
-		ev["uri"] = req.URL.RequestURI()
+		ev := b.event(eventBlock)
+		ev[fieldAction] = d.action
+		ev[fieldRuleReason] = r.Reason
+		ev[fieldRuleSource] = r.Source
+		logURL(ev, req)
 
 		if d.action == actionTrapBan {
 			// This request did not match the trap rule; the trap rule is
 			// the cause of the ban.
-			ev["cause"] = r.ID
+			ev[fieldCause] = r.ID
 		} else {
-			ev["kind"] = r.Kind
-			ev["match"] = r.Match
-			ev["id"] = r.ID
-			ev["cause"] = r.Cause
+			ev[fieldRuleKind] = r.Kind
+			ev[fieldRuleMatch] = r.Match
+			ev[fieldRuleID] = r.ID
+			ev[fieldCause] = r.Cause
 		}
 
 		if ip.IsValid() {
-			ev["clientIp"] = ip.String()
+			ev[fieldClientAddress] = ip.String()
 		}
 
 		if d.ban.prefix.IsValid() {
-			ev["range"] = d.ban.prefix.String()
+			ev[fieldBanRange] = d.ban.prefix.String()
 		}
 
 		logEvent(ev)
@@ -281,13 +282,92 @@ func (b *Bantasy) clientAddr(req *http.Request) netip.Addr {
 	return a.Unmap().WithZone("")
 }
 
+// Log field names. They follow the OpenTelemetry semantic conventions where
+// one exists; fields that only bantasy uses have the "bantasy." prefix.
+const (
+	fieldEventName     = "event.name"
+	fieldScopeName     = "otel.scope.name"
+	fieldMiddleware    = "bantasy.middleware"
+	fieldClientAddress = "client.address"
+	fieldURLPath       = "url.path"
+	fieldURLQuery      = "url.query"
+	fieldRuleID        = "bantasy.rule.id"
+	fieldRuleKind      = "bantasy.rule.kind"
+	fieldRuleMatch     = "bantasy.rule.match"
+	fieldRuleReason    = "bantasy.rule.reason"
+	fieldRuleSource    = "bantasy.rule.source"
+	fieldCause         = "bantasy.cause"
+	fieldAction        = "bantasy.action"
+	fieldBanSeconds    = "bantasy.ban.seconds"
+	fieldBanExpires    = "bantasy.ban.expires"
+	fieldBanRange      = "bantasy.ban.range"
+	fieldBanIPs        = "bantasy.ban.ips"
+	fieldSeverity      = "severity_text"
+	fieldFilePath      = "file.path"
+	fieldBody          = "body"
+)
+
+// Event names, the values of fieldEventName.
+const (
+	eventBlock     = "bantasy.block"
+	eventTrap      = "bantasy.trap"
+	eventRangeTrap = "bantasy.range_trap"
+	eventPardon    = "bantasy.pardon"
+)
+
 // event returns a log line with its event and middleware fields.
 func (b *Bantasy) event(name string) map[string]any {
-	return map[string]any{"event": name, "middleware": b.name}
+	return map[string]any{fieldEventName: name, fieldMiddleware: b.name}
+}
+
+// logURL sets url.path to the escaped path as sent, and url.query to the
+// query with no "?" and with sensitive values redacted.
+func logURL(ev map[string]any, req *http.Request) {
+	ev[fieldURLPath] = req.URL.EscapedPath()
+	ev[fieldURLQuery] = redactQuery(req.URL.RawQuery)
+}
+
+// redactedParams is the OpenTelemetry list of query parameters whose values
+// url.query must not show. Keys match case-sensitive, after percent-decoding.
+var redactedParams = map[string]bool{
+	"AWSAccessKeyId":   true,
+	"Signature":        true,
+	"sig":              true,
+	"X-Goog-Signature": true,
+}
+
+// redactQuery replaces the value of each parameter in redactedParams with
+// REDACTED, and keeps the order and the other parts as sent.
+func redactQuery(q string) string {
+	if q == "" {
+		return ""
+	}
+
+	parts := strings.Split(q, "&")
+	for i, p := range parts {
+		// A key with no "=" has no value to redact.
+		j := strings.IndexByte(p, '=')
+		if j < 0 {
+			continue
+		}
+
+		// Decode the key so that an encoded key (si%67) cannot dodge the
+		// list; write it as sent.
+		k := p[:j]
+		if d, err := url.QueryUnescape(k); err == nil {
+			k = d
+		}
+
+		if redactedParams[k] {
+			parts[i] = p[:j] + "=REDACTED"
+		}
+	}
+
+	return strings.Join(parts, "&")
 }
 
 func logEvent(ev map[string]any) {
-	ev["plugin"] = "bantasy"
+	ev[fieldScopeName] = "bantasy"
 
 	for k, v := range ev {
 		if s, ok := v.(string); ok && s == "" {
@@ -303,8 +383,12 @@ func logEvent(ev map[string]any) {
 	logger.Println(string(line))
 }
 
-func logInfo(file, msg string) { logEvent(map[string]any{"level": "info", "file": file, "msg": msg}) }
+func logRuleFile(severity, file, msg string) {
+	logEvent(map[string]any{fieldSeverity: severity, fieldFilePath: file, fieldBody: msg})
+}
 
-func logWarn(file, msg string) { logEvent(map[string]any{"level": "warn", "file": file, "msg": msg}) }
+func logInfo(file, msg string) { logRuleFile("INFO", file, msg) }
 
-func logError(file, msg string) { logEvent(map[string]any{"level": "error", "file": file, "msg": msg}) }
+func logWarn(file, msg string) { logRuleFile("WARN", file, msg) }
+
+func logError(file, msg string) { logRuleFile("ERROR", file, msg) }

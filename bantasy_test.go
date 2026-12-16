@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -81,7 +82,7 @@ func logEvents(t *testing.T, logs, event string) []map[string]any {
 			t.Fatalf("log line is not JSON: %q", line)
 		}
 
-		if ev["event"] == event {
+		if ev["event.name"] == event {
 			out = append(out, ev)
 		}
 	}
@@ -90,13 +91,13 @@ func logEvents(t *testing.T, logs, event string) []map[string]any {
 }
 
 func TestServeBlockAndPass(t *testing.T) {
-	f := newFixture(t, `{"id":"repo:php","kind":"path","match":"\\.php$","reason":"PHP scanner","cause":"sig:1"}`+"\n",
+	f := newFixture(t, `{"id":"repo:php","kind":"path","match":"\\.php","reason":"PHP scanner","cause":"sig:1"}`+"\n",
 		func(c *Config) {
 			c.StatusCode = http.StatusTeapot
 			c.Body = "go away"
 		})
 
-	rec := f.serve("192.0.2.1:1234", "/index.php", nil)
+	rec := f.serve("192.0.2.1:1234", "/index.php?sig=abc&x=1", nil)
 
 	if rec.Code != http.StatusTeapot || rec.Body.String() != "go away" {
 		t.Errorf("block response = %d %q", rec.Code, rec.Body.String())
@@ -119,19 +120,19 @@ func TestServeBlockAndPass(t *testing.T) {
 		t.Errorf("passed Cache-Control = %q, want none", cc)
 	}
 
-	blocks := logEvents(t, f.logs.String(), "block")
+	blocks := logEvents(t, f.logs.String(), "bantasy.block")
 	if len(blocks) != 1 {
 		t.Fatalf("want 1 block log line, got %d: %s", len(blocks), f.logs)
 	}
 
 	want := map[string]any{
-		"id": "repo:php", "cause": "sig:1", "kind": "path", "action": "block",
-		"clientIp": "192.0.2.1", "uri": "/index.php", "reason": "PHP scanner",
+		"event.name": "bantasy.block", "otel.scope.name": "bantasy", "bantasy.middleware": "test",
+		"bantasy.rule.id": "repo:php", "bantasy.cause": "sig:1", "bantasy.rule.kind": "path",
+		"bantasy.rule.match": `\.php`, "bantasy.action": "block", "client.address": "192.0.2.1",
+		"url.path": "/index.php", "url.query": "sig=REDACTED&x=1", "bantasy.rule.reason": "PHP scanner",
 	}
-	for k, v := range want {
-		if blocks[0][k] != v {
-			t.Errorf("block log %s = %v, want %v", k, blocks[0][k], v)
-		}
+	if !reflect.DeepEqual(blocks[0], want) {
+		t.Errorf("block line:\n got %v\nwant %v", blocks[0], want)
 	}
 }
 
@@ -147,7 +148,7 @@ func TestServeDefaultResponse(t *testing.T) {
 		t.Errorf("default block Cache-Control = %q, want no-store", cc)
 	}
 
-	if len(logEvents(t, f.logs.String(), "block")) != 0 {
+	if len(logEvents(t, f.logs.String(), "bantasy.block")) != 0 {
 		t.Error("logBlocks false still logged a block")
 	}
 }
@@ -185,20 +186,26 @@ func TestServeTrapBan(t *testing.T) {
 		t.Errorf("allowed IP on trap path: code %d, want 200", rec.Code)
 	}
 
-	traps := logEvents(t, f.logs.String(), "trap")
+	traps := logEvents(t, f.logs.String(), "bantasy.trap")
 	if len(traps) != 1 {
 		t.Fatalf("want 1 trap line, got %d: %s", len(traps), f.logs)
 	}
 
-	if traps[0]["clientIp"] != "192.0.2.1" || traps[0]["id"] != "repo:admin-probe" || traps[0]["banSeconds"] != float64(60) {
-		t.Errorf("trap line = %v", traps[0])
+	wantTrap := map[string]any{
+		"event.name": "bantasy.trap", "otel.scope.name": "bantasy", "bantasy.middleware": "test",
+		"client.address": "192.0.2.1",
+		"bantasy.rule.id": "repo:admin-probe", "bantasy.ban.seconds": float64(60),
+		"bantasy.ban.expires": "2026-11-15T03:01:00Z",
+	}
+	if !reflect.DeepEqual(traps[0], wantTrap) {
+		t.Errorf("trap line:\n got %v\nwant %v", traps[0], wantTrap)
 	}
 
-	blocks := logEvents(t, f.logs.String(), "block")
+	blocks := logEvents(t, f.logs.String(), "bantasy.block")
 
 	got := make([]string, 0, len(blocks))
 	for _, b := range blocks {
-		got = append(got, fmt.Sprintf("%v %v %v", b["action"], b["id"], b["cause"]))
+		got = append(got, fmt.Sprintf("%v %v %v", b["bantasy.action"], b["bantasy.rule.id"], b["bantasy.cause"]))
 	}
 
 	want := []string{
@@ -244,8 +251,9 @@ func TestServePardon(t *testing.T) {
 		t.Errorf("clean request after new trap: code %d, want 403", rec.Code)
 	}
 
-	pardons := logEvents(t, f.logs.String(), "pardon")
-	if len(pardons) != 1 || pardons[0]["clientIp"] != "192.0.2.1" || pardons[0]["id"] != "ops:pardon" || pardons[0]["cause"] != "bad-bot" {
+	pardons := logEvents(t, f.logs.String(), "bantasy.pardon")
+	if len(pardons) != 1 || pardons[0]["client.address"] != "192.0.2.1" ||
+		pardons[0]["bantasy.rule.id"] != "ops:pardon" || pardons[0]["bantasy.cause"] != "bad-bot" {
 		t.Errorf("pardon lines = %v", pardons)
 	}
 
@@ -263,7 +271,7 @@ func TestServeIPBanIPRuleSetsNoTrap(t *testing.T) {
 		t.Errorf("code %d, want 403", rec.Code)
 	}
 
-	if traps := logEvents(t, f.logs.String(), "trap"); len(traps) != 0 {
+	if traps := logEvents(t, f.logs.String(), "bantasy.trap"); len(traps) != 0 {
 		t.Errorf("an ip rule set a trap ban: %v", traps)
 	}
 }
@@ -274,9 +282,9 @@ func TestServeTrapBanDefaultSeconds(t *testing.T) {
 
 	f.serve("192.0.2.1:1", "/trap", nil)
 
-	traps := logEvents(t, f.logs.String(), "trap")
-	if len(traps) != 1 || traps[0]["banSeconds"] != float64(120) {
-		t.Errorf("trap lines = %v, want one with banSeconds 120", traps)
+	traps := logEvents(t, f.logs.String(), "bantasy.trap")
+	if len(traps) != 1 || traps[0]["bantasy.ban.seconds"] != float64(120) {
+		t.Errorf("trap lines = %v, want one with bantasy.ban.seconds 120", traps)
 	}
 }
 
@@ -286,6 +294,30 @@ func TestServeMatchesDecodedPath(t *testing.T) {
 	for _, uri := range []string{"/index%2Ephp", "/index.php?a=1", "/index%2ephp?a=1"} {
 		if rec := f.serve("192.0.2.1:1", uri, nil); rec.Code != http.StatusForbidden {
 			t.Errorf("%s: code %d, want 403", uri, rec.Code)
+		}
+	}
+
+	// The log shows the path as sent, not the decoded path the rule saw.
+	if blocks := logEvents(t, f.logs.String(), "bantasy.block"); blocks[0]["url.path"] != "/index%2Ephp" {
+		t.Errorf("url.path = %v, want /index%%2Ephp", blocks[0]["url.path"])
+	}
+}
+
+func TestRedactQuery(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"", ""},
+		{"sig=abc&x=1", "sig=REDACTED&x=1"},
+		{"x=1&Signature=a&Signature=b", "x=1&Signature=REDACTED&Signature=REDACTED"},
+		{"Sig=abc", "Sig=abc"},
+		{"sig&x=1", "sig&x=1"},
+		{"sig=", "sig=REDACTED"},
+		{"si%67=abc&x=1", "si%67=REDACTED&x=1"},
+		{"%zz=abc", "%zz=abc"},
+	}
+
+	for _, tt := range tests {
+		if got := redactQuery(tt.in); got != tt.want {
+			t.Errorf("redactQuery(%q) = %q, want %q", tt.in, got, tt.want)
 		}
 	}
 }
@@ -410,8 +442,8 @@ func TestNewDefaults(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		`"file":"/etc/bantasy/static/static.jsonl","level":"info","msg":"reading rule file (default)"`,
-		`"file":"/x/rules.jsonl","level":"info","msg":"reading rule file"`,
+		`{"body":"reading rule file (default)","file.path":"/etc/bantasy/static/static.jsonl","otel.scope.name":"bantasy","severity_text":"INFO"}`,
+		`{"body":"reading rule file","file.path":"/x/rules.jsonl","otel.scope.name":"bantasy","severity_text":"INFO"}`,
 	} {
 		if !strings.Contains(logs.String(), want) {
 			t.Errorf("no log line with %s in:\n%s", want, logs)
@@ -455,29 +487,29 @@ func TestServeRangeTrapBan(t *testing.T) {
 	f.serve("192.0.2.1:1", "/trap", nil)
 	f.serve("192.0.2.2:1", "/trap", nil)
 
-	rt := logEvents(t, f.logs.String(), "range-trap")
+	rt := logEvents(t, f.logs.String(), "bantasy.range_trap")
 	if len(rt) != 1 {
 		t.Fatalf("want 1 range-trap line, got %d: %s", len(rt), f.logs)
 	}
 
 	want := map[string]any{
-		"clientIp": "192.0.2.2", "range": "192.0.2.0/24", "ips": float64(2), "id": "trap",
-		"banSeconds": float64(60), "expires": "2026-11-15T03:01:00Z", "middleware": "test",
+		"event.name": "bantasy.range_trap", "otel.scope.name": "bantasy", "bantasy.middleware": "test",
+		"client.address": "192.0.2.2",
+		"bantasy.ban.range": "192.0.2.0/24", "bantasy.ban.ips": float64(2), "bantasy.rule.id": "trap",
+		"bantasy.ban.seconds": float64(60), "bantasy.ban.expires": "2026-11-15T03:01:00Z",
 	}
-	for k, v := range want {
-		if rt[0][k] != v {
-			t.Errorf("range-trap %s = %v, want %v", k, rt[0][k], v)
-		}
+	if !reflect.DeepEqual(rt[0], want) {
+		t.Errorf("range-trap line:\n got %v\nwant %v", rt[0], want)
 	}
 
 	if rec := f.serve("192.0.2.3:1", "/", nil); rec.Code != http.StatusForbidden {
 		t.Errorf("other IP in the range: code %d, want 403", rec.Code)
 	}
 
-	blocks := logEvents(t, f.logs.String(), "block")
+	blocks := logEvents(t, f.logs.String(), "bantasy.block")
 	last := blocks[len(blocks)-1]
 
-	if last["action"] != "trap-ban" || last["range"] != "192.0.2.0/24" || last["cause"] != "trap" {
+	if last["bantasy.action"] != "trap-ban" || last["bantasy.ban.range"] != "192.0.2.0/24" || last["bantasy.cause"] != "trap" {
 		t.Errorf("block line = %v, want trap-ban with range 192.0.2.0/24", last)
 	}
 
@@ -487,9 +519,9 @@ func TestServeRangeTrapBan(t *testing.T) {
 		t.Errorf("trap hit in the range: code %d, want 403", rec.Code)
 	}
 
-	traps := logEvents(t, f.logs.String(), "trap")
-	if last := traps[len(traps)-1]; last["clientIp"] != "192.0.2.3" {
-		t.Errorf("last trap line = %v, want clientIp 192.0.2.3", last)
+	traps := logEvents(t, f.logs.String(), "bantasy.trap")
+	if last := traps[len(traps)-1]; last["client.address"] != "192.0.2.3" {
+		t.Errorf("last trap line = %v, want client.address 192.0.2.3", last)
 	}
 
 	// An allow rule passes a real user behind shared egress in the range.
@@ -513,8 +545,9 @@ func TestServeRangeTrapBanPardon(t *testing.T) {
 		t.Fatalf("pardoned IP in the range: code %d, want 200", rec.Code)
 	}
 
-	pardons := logEvents(t, f.logs.String(), "pardon")
-	if len(pardons) != 1 || pardons[0]["range"] != "192.0.2.0/24" || pardons[0]["id"] != "ops:pardon" || pardons[0]["cause"] != "trap" {
+	pardons := logEvents(t, f.logs.String(), "bantasy.pardon")
+	if len(pardons) != 1 || pardons[0]["bantasy.ban.range"] != "192.0.2.0/24" ||
+		pardons[0]["bantasy.rule.id"] != "ops:pardon" || pardons[0]["bantasy.cause"] != "trap" {
 		t.Errorf("pardon lines = %v", pardons)
 	}
 
