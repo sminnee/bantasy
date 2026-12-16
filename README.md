@@ -39,7 +39,7 @@ Optional fields: `id`, `cause` (the `id` of the rule or signal that led to this 
 
 1. Allow rules of every kind.
 2. `ip` rules.
-3. Trap bans. A pardon lifts a trap ban here, and evaluation goes on to step 4.
+3. Trap bans. A pardon lifts a trap ban here, and evaluation goes on to step 4. A `ban-ip` match beats a range trap ban: the IP gets its own trap ban.
 4. `path`, then `user-agent`, then `referrer` rules.
 
 The first match decides.

@@ -23,8 +23,10 @@ type decision struct {
 
 // decide applies the evaluation order: allow rules of every kind, then ip
 // rules, then the trap-ban table, where a pardon can lift the ban, then
-// path, user-agent and referrer rules. It has no side effects: the caller sets a trap ban on ban-ip, and removes
-// one on lift.
+// path, user-agent and referrer rules. A trap rule beats a range trap ban,
+// so the IP gets its own trap ban and counts toward wider prefixes. It has
+// no side effects: the caller sets a trap ban on ban-ip, and removes one on
+// lift.
 func decide(c *compiled, traps *trapTable, req request, now time.Time) decision {
 	r := c.match(req)
 
@@ -37,6 +39,10 @@ func decide(c *compiled, traps *trapTable, req request, now time.Time) decision 
 	if ban, ok := traps.lookup(req.ip, now); ok {
 		p := c.pardoned(req.ip, ban.set, now)
 		if p == nil {
+			if ban.prefix.IsValid() && r != nil && r.Action == actionBanIP {
+				return decision{action: actionBanIP, rule: r}
+			}
+
 			return decision{action: actionTrapBan, rule: ban.rule, ban: ban}
 		}
 

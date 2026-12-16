@@ -32,6 +32,9 @@ func TestDecideOrder(t *testing.T) {
 
 	traps.add(netip.MustParseAddr("198.51.100.8"), trapBan{expires: t0.Add(time.Hour), set: t0, rule: trapRule}, t0)
 
+	rangeBan := netip.MustParsePrefix("203.0.113.0/24")
+	traps.ranges[rangeBan] = trapBan{expires: t0.Add(time.Hour), set: before, rule: trapRule, prefix: rangeBan}
+
 	tests := []struct {
 		name, ip, uri, ua string
 		want              string // action, rule id and lift id
@@ -53,6 +56,8 @@ func TestDecideOrder(t *testing.T) {
 		{"trap ban beats path rule", "192.0.2.2", "/a.php", "", "trap-ban trap-rule "},
 		{"trap ban beats trap rule", "192.0.2.2", "/trap", "", "trap-ban trap-rule "},
 		{"trap ban on clean path", "192.0.2.2", "/", "", "trap-ban trap-rule "},
+		{"range trap ban beats path rule", "203.0.113.9", "/a.php", "", "trap-ban trap-rule "},
+		{"trap rule beats range trap ban", "203.0.113.9", "/trap", "", "ban-ip trap "},
 	}
 
 	for _, tt := range tests {
