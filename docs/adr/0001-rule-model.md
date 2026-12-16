@@ -56,7 +56,7 @@ A reader ignores an action it does not know, as it ignores a foreign kind. A too
 
 1. Allow rules of every kind. A match passes the request.
 2. `ip` rules.
-3. The trap-ban table. A pardon can lift a trap ban here ([ADR 0002](0002-pardon-and-default-rule-files.md)).
+3. The trap-ban table. A pardon can lift a trap ban here ([ADR 0002](0002-pardon-and-default-rule-files.md)). A `ban-ip` rule beats a range trap ban, so the IP gets its own trap ban.
 4. `path` rules, then `user-agent` rules, then `referrer` rules.
 
 The first match decides. `block` returns the block response. `ban-ip` also gives the client IP a trap ban. An `ip` rule with `ban-ip` acts the same as `block`.

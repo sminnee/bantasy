@@ -481,6 +481,17 @@ func TestServeRangeTrapBan(t *testing.T) {
 		t.Errorf("block line = %v, want trap-ban with range 192.0.2.0/24", last)
 	}
 
+	// A trap hit from an IP in the range still sets a trap ban on that IP,
+	// so it counts toward wider prefixes.
+	if rec := f.serve("192.0.2.3:1", "/trap", nil); rec.Code != http.StatusForbidden {
+		t.Errorf("trap hit in the range: code %d, want 403", rec.Code)
+	}
+
+	traps := logEvents(t, f.logs.String(), "trap")
+	if last := traps[len(traps)-1]; last["clientIp"] != "192.0.2.3" {
+		t.Errorf("last trap line = %v, want clientIp 192.0.2.3", last)
+	}
+
 	// An allow rule passes a real user behind shared egress in the range.
 	if rec := f.serve("192.0.2.99:1", "/", nil); rec.Code != http.StatusOK {
 		t.Errorf("allowed IP in the range: code %d, want 200", rec.Code)
