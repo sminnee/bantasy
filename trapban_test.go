@@ -160,7 +160,7 @@ var swarm = []string{
 }
 
 func TestTrapTableRangeBanLevels(t *testing.T) {
-	// With N=3: no /18, as 22 IPs are fewer than 24.
+	// With N=3, the default: no /18, as 22 IPs are fewer than 24.
 	want := "104.28.216.0/22 104.28.219.0/24 104.28.240.0/20 104.28.248.0/22 " +
 		"104.28.251.0/24 104.28.252.0/22 104.28.252.0/24"
 
