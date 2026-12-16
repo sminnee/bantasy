@@ -12,6 +12,8 @@ const actionTrapBan = "trap-ban"
 type decision struct {
 	action string
 	rule   *rule
+	// ban is the trap ban that blocks the request, for trap-ban.
+	ban trapBan
 	// lift is set when a pardon rule lifts the client's trap ban, lifted.
 	// The caller removes the ban; action and rule are then the outcome as
 	// if there was no ban.
@@ -35,7 +37,7 @@ func decide(c *compiled, traps *trapTable, req request, now time.Time) decision 
 	if ban, ok := traps.lookup(req.ip, now); ok {
 		p := c.pardoned(req.ip, ban.set, now)
 		if p == nil {
-			return decision{action: actionTrapBan, rule: ban.rule}
+			return decision{action: actionTrapBan, rule: ban.rule, ban: ban}
 		}
 
 		d.lift = p

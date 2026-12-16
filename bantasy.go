@@ -32,16 +32,19 @@ type Config struct {
 	LogBlocks      bool     `json:"logBlocks,omitempty"`
 	TrapBanSeconds int      `json:"trapBanSeconds,omitempty"`
 	TrapBanMax     int      `json:"trapBanMax,omitempty"`
+	// RangeBanThreshold is N for range trap bans (see CONTEXT.md). 0 sets
+	// none.
+	RangeBanThreshold int `json:"rangeBanThreshold,omitempty"`
 }
 
 // CreateConfig returns the default plugin configuration.
 func CreateConfig() *Config {
 	return &Config{
-		ReloadSeconds:  10,
-		StatusCode:     http.StatusForbidden,
-		LogBlocks:      true,
-		TrapBanSeconds: 28800,
-		TrapBanMax:     10000,
+		ReloadSeconds:     10,
+		StatusCode:        http.StatusForbidden,
+		LogBlocks:         true,
+		TrapBanSeconds:    28800,
+		TrapBanMax:        10000,
 	}
 }
 
@@ -85,7 +88,7 @@ func newBantasy(next http.Handler, config *Config, name string, now func() time.
 		cfg.Files = []string{defaultStaticFile, defaultDynamicFile}
 	}
 
-	s := sharedState(cfg.Files, defaulted, time.Duration(cfg.ReloadSeconds)*time.Second, cfg.TrapBanMax, now)
+	s := sharedState(cfg.Files, defaulted, time.Duration(cfg.ReloadSeconds)*time.Second, cfg.TrapBanMax, cfg.RangeBanThreshold, now)
 
 	b := &Bantasy{
 		next:    next,
@@ -110,6 +113,8 @@ func validate(c *Config) error {
 		return fmt.Errorf("trapBanSeconds must be 1 to %d", maxBanSeconds)
 	case c.TrapBanMax <= 0:
 		return errors.New("trapBanMax must be positive")
+	case c.RangeBanThreshold < 0 || c.RangeBanThreshold > c.TrapBanMax:
+		return errors.New("rangeBanThreshold must be 0 to trapBanMax")
 	}
 
 	return nil
@@ -138,7 +143,8 @@ func (b *Bantasy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 	b.block(rw, req, ip, d)
 }
 
-// trap puts ip in the trap-ban table and logs a trap line.
+// trap puts ip in the trap-ban table and logs a trap line, and one
+// range-trap line for each range trap ban that the trap ban sets off.
 func (b *Bantasy) trap(ip netip.Addr, r *rule) {
 	d := b.trapBan
 	if r.BanSeconds > 0 {
@@ -146,48 +152,58 @@ func (b *Bantasy) trap(ip netip.Addr, r *rule) {
 	}
 
 	now := b.now()
-	b.traps.add(ip, trapBan{expires: now.Add(d), set: now, rule: r}, now)
+	expires := now.Add(d).UTC().Format(time.RFC3339)
+	ranges := b.traps.add(ip, trapBan{expires: now.Add(d), set: now, rule: r}, now)
 
-	logEvent(map[string]any{
-		"event":      "trap",
-		"middleware": b.name,
-		"clientIp":   ip.String(),
-		"id":         r.ID,
-		"reason":     r.Reason,
-		"banSeconds": int(d / time.Second),
-		"expires":    now.Add(d).UTC().Format(time.RFC3339),
-	})
+	ev := b.event("trap")
+	ev["clientIp"] = ip.String()
+	ev["id"] = r.ID
+	ev["reason"] = r.Reason
+	ev["banSeconds"] = int(d / time.Second)
+	ev["expires"] = expires
+	logEvent(ev)
+
+	for _, rb := range ranges {
+		ev := b.event("range-trap")
+		ev["clientIp"] = ip.String()
+		ev["range"] = rb.prefix.String()
+		ev["ips"] = rb.ips
+		ev["id"] = r.ID
+		ev["banSeconds"] = int(d / time.Second)
+		ev["expires"] = expires
+		logEvent(ev)
+	}
 }
 
 // pardon removes ip's lifted trap ban and logs a pardon line. It runs before
 // trap: add keeps an existing entry with a later expiry, and that entry's old
 // set time would let the pardon lift the new ban too.
 func (b *Bantasy) pardon(ip netip.Addr, d decision) {
-	if !b.traps.removeIf(ip, d.lifted.set) {
+	if !b.traps.removeIf(ip, d.lifted) {
 		return
 	}
 
-	logEvent(map[string]any{
-		"event":      "pardon",
-		"middleware": b.name,
-		"clientIp":   ip.String(),
-		"id":         d.lift.ID,
-		"cause":      d.lifted.rule.ID,
-	})
+	ev := b.event("pardon")
+	ev["clientIp"] = ip.String()
+	ev["id"] = d.lift.ID
+	ev["cause"] = d.lifted.rule.ID
+
+	if d.lifted.prefix.IsValid() {
+		ev["range"] = d.lifted.prefix.String()
+	}
+
+	logEvent(ev)
 }
 
 func (b *Bantasy) block(rw http.ResponseWriter, req *http.Request, ip netip.Addr, d decision) {
 	r := d.rule
 
 	if b.config.LogBlocks {
-		ev := map[string]any{
-			"event":      "block",
-			"middleware": b.name,
-			"action":     d.action,
-			"reason":     r.Reason,
-			"source":     r.Source,
-			"uri":        req.URL.RequestURI(),
-		}
+		ev := b.event("block")
+		ev["action"] = d.action
+		ev["reason"] = r.Reason
+		ev["source"] = r.Source
+		ev["uri"] = req.URL.RequestURI()
 
 		if d.action == actionTrapBan {
 			// This request did not match the trap rule; the trap rule is
@@ -202,6 +218,10 @@ func (b *Bantasy) block(rw http.ResponseWriter, req *http.Request, ip netip.Addr
 
 		if ip.IsValid() {
 			ev["clientIp"] = ip.String()
+		}
+
+		if d.ban.prefix.IsValid() {
+			ev["range"] = d.ban.prefix.String()
 		}
 
 		logEvent(ev)
@@ -258,6 +278,11 @@ func (b *Bantasy) clientAddr(req *http.Request) netip.Addr {
 	}
 
 	return a.Unmap().WithZone("")
+}
+
+// event returns a log line with its event and middleware fields.
+func (b *Bantasy) event(name string) map[string]any {
+	return map[string]any{"event": name, "middleware": b.name}
 }
 
 func logEvent(ev map[string]any) {

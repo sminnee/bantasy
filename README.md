@@ -175,9 +175,9 @@ The script uses the default targets. Do not pin both ConfigMaps with `--configma
 
 ## Trap bans
 
-A `ban-ip` match blocks the request and bans the client IP for `banSeconds`, or for `trapBanSeconds`. The ban is held in memory. Each Traefik pod has its own trap-ban table, and a restart clears it. The table holds at most `trapBanMax` entries. When it is full, bantasy drops expired entries (at most once a minute), then any one entry.
+A `ban-ip` match blocks the request and bans the client IP for `banSeconds`, or for `trapBanSeconds`. The ban is held in memory. Each Traefik pod has its own trap-ban table, and a restart clears it. The table holds at most `trapBanMax` entries. When it is full, bantasy drops expired entries (at most once a minute), then one trap ban on one IP, or a range trap ban when no trap ban on one IP is left.
 
-A trap ban holds one exact address. An IPv6 client can move to another address in its own /64 and escape it.
+A trap ban holds one exact address, or one IPv4 prefix (a range trap ban, below). An IPv6 client can move to another address in its own /64 and escape it.
 
 For each trap ban, bantasy logs one JSON line to stdout:
 
@@ -195,6 +195,29 @@ At the next request from the IP, bantasy removes each trap ban set before `added
 
 To make a trap ban shared and lasting, an external writer can turn this line into a ban in a rule file, with `cause` set to the trap rule's `id`.
 
+### Range trap bans
+
+A swarm of bots can use many IPs in one network. With `rangeBanThreshold` set to N, bantasy trap-bans a whole IPv4 prefix when enough live trap bans fall in it:
+
+| Prefix | Trap-banned IPs needed |
+|---|---|
+| /24 | N |
+| /22 | 2N |
+| /20 | 4N |
+| /18 | 8N |
+
+The threshold doubles at each level, so a narrow prefix reaches its threshold first. A range trap ban blocks every IP in the prefix. It lasts the `banSeconds` of the trap ban that set it off, and it is an entry in the same table. An expired trap ban does not count. `0`, the default, sets no range trap bans. IPv6 addresses set none.
+
+Each pod counts only the trap bans in its own table. With several pods, each pod reaches the threshold later.
+
+A range trap ban also blocks real users who share the prefix, for example behind Cloudflare WARP or iCloud Private Relay. An allow rule passes them, and it is the lasting fix. A pardon of any IP in the prefix lifts the whole range trap ban: `bantasy unban <ip>` lifts it at that IP's next request. When that IP also has its own trap ban, the first request lifts the IP's trap ban and the next request lifts the range trap ban. The next trap in the prefix can set a new range trap ban, and the pardon does not lift it.
+
+For each range trap ban, bantasy logs one line. `clientIp` is the IP that reached the threshold, and `ips` is the number of trap-banned IPs in the prefix:
+
+```json
+{"plugin":"bantasy","event":"range-trap","middleware":"bantasy@file","clientIp":"104.28.219.200","range":"104.28.219.0/24","ips":4,"id":"repo:php-probe","banSeconds":86400,"expires":"2026-11-16T03:00:00Z"}
+```
+
 ## Log lines
 
 bantasy logs one JSON object per line to stdout. It leaves out fields with an empty value.
@@ -205,13 +228,15 @@ A block, when `logBlocks` is on:
 {"plugin":"bantasy","event":"block","middleware":"bantasy@file","action":"block","kind":"ip","match":"203.0.113.7","id":"ops:203.0.113.7","cause":"smartypants:email-domain:spam.example","reason":"sign-up abuse","source":"ops","clientIp":"203.0.113.7","uri":"/signup"}
 ```
 
-A block by a trap ban has `action` `trap-ban`, no `id`, `kind` or `match`, and the trap rule's `id` in `cause`. The trap line is shown under "Trap bans".
+A block by a trap ban has `action` `trap-ban`, no `id`, `kind` or `match`, and the trap rule's `id` in `cause`. A block by a range trap ban also has the prefix in `range`. The trap line is shown under "Trap bans".
 
 A pardon:
 
 ```json
 {"plugin":"bantasy","event":"pardon","middleware":"bantasy@file","clientIp":"192.0.2.20","id":"ops:pardon:192.0.2.20","cause":"repo:php-probe"}
 ```
+
+A pardon that lifts a range trap ban also has the prefix in `range`.
 
 A rule-file problem has `level` (`info`, `warn` or `error`), `file` and `msg`.
 
@@ -227,10 +252,11 @@ A rule-file problem has `level` (`info`, `warn` or `error`), `file` and `msg`.
 | `logBlocks` | `true` | Log one JSON line per blocked request. |
 | `trapBanSeconds` | `28800` (8 hours) | Trap-ban time for a `ban-ip` rule with no `banSeconds`. |
 | `trapBanMax` | `10000` | Maximum entries in the trap-ban table. |
+| `rangeBanThreshold` | `0` (off) | Trap-banned IPs in one IPv4 /24 that set a range trap ban on it. `0` sets none. See "Range trap bans". |
 
 The block response always has `Cache-Control: no-store`, so a CDN that obeys origin cache headers does not cache a block.
 
-All Middlewares with the same `files`, `reloadSeconds` and `trapBanMax` share one rule set and one trap-ban table. A trap on one route bans the IP on all of them.
+All Middlewares with the same `files`, `reloadSeconds`, `trapBanMax` and `rangeBanThreshold` share one rule set and one trap-ban table. A trap on one route bans the IP on all of them.
 
 Traefik replaces `X-Real-Ip` with the remote address unless the entry point trusts the sender. Behind a CDN, set `forwardedHeaders.trustedIPs` on the entry point to the CDN's ranges. Do not use `X-Forwarded-For`: its first value is whatever the client sent.
 

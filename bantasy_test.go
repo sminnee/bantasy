@@ -329,10 +329,11 @@ func TestNewSharesRuleSet(t *testing.T) {
 
 	next := http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { rw.WriteHeader(http.StatusOK) })
 
-	newHandler := func(name string, files []string, trapBanMax int) http.Handler {
+	newHandler := func(name string, files []string, trapBanMax, rangeBanThreshold int) http.Handler {
 		cfg := CreateConfig()
 		cfg.Files = files
 		cfg.TrapBanMax = trapBanMax
+		cfg.RangeBanThreshold = rangeBanThreshold
 
 		h, err := New(context.Background(), next, cfg, name)
 		if err != nil {
@@ -351,9 +352,10 @@ func TestNewSharesRuleSet(t *testing.T) {
 		return rec.Code
 	}
 
-	h1 := newHandler("one", []string{a, b}, 10)
-	sameFilesOtherOrder := newHandler("two", []string{b, a}, 10)
-	otherMax := newHandler("three", []string{a, b}, 20)
+	h1 := newHandler("one", []string{a, b}, 10, 0)
+	sameFilesOtherOrder := newHandler("two", []string{b, a}, 10, 0)
+	otherMax := newHandler("three", []string{a, b}, 20, 0)
+	otherThreshold := newHandler("four", []string{a, b}, 10, 3)
 
 	// A trap on one middleware bans the IP on another with the same config.
 	serve(h1, "/trap")
@@ -364,6 +366,10 @@ func TestNewSharesRuleSet(t *testing.T) {
 
 	if code := serve(otherMax, "/"); code != http.StatusOK {
 		t.Errorf("other trapBanMax shares the trap-ban table: code %d, want 200", code)
+	}
+
+	if code := serve(otherThreshold, "/"); code != http.StatusOK {
+		t.Errorf("other rangeBanThreshold shares the trap-ban table: code %d, want 200", code)
 	}
 }
 
@@ -422,6 +428,8 @@ func TestNewValidatesConfig(t *testing.T) {
 		{"negative reload", func(c *Config) { c.ReloadSeconds = -1 }},
 		{"zero trapBanSeconds", func(c *Config) { c.TrapBanSeconds = 0 }},
 		{"zero trapBanMax", func(c *Config) { c.TrapBanMax = 0 }},
+		{"negative rangeBanThreshold", func(c *Config) { c.RangeBanThreshold = -1 }},
+		{"rangeBanThreshold over trapBanMax", func(c *Config) { c.RangeBanThreshold = c.TrapBanMax + 1 }},
 	}
 
 	for _, tt := range tests {
@@ -434,5 +442,76 @@ func TestNewValidatesConfig(t *testing.T) {
 				t.Error("want an error")
 			}
 		})
+	}
+}
+
+const rangeRules = `{"id":"trap","kind":"path","match":"^/trap","action":"ban-ip","banSeconds":60}
+{"id":"office","kind":"ip","match":"192.0.2.99","action":"allow"}
+`
+
+func TestServeRangeTrapBan(t *testing.T) {
+	f := newFixture(t, rangeRules, func(c *Config) { c.RangeBanThreshold = 2 })
+
+	f.serve("192.0.2.1:1", "/trap", nil)
+	f.serve("192.0.2.2:1", "/trap", nil)
+
+	rt := logEvents(t, f.logs.String(), "range-trap")
+	if len(rt) != 1 {
+		t.Fatalf("want 1 range-trap line, got %d: %s", len(rt), f.logs)
+	}
+
+	want := map[string]any{
+		"clientIp": "192.0.2.2", "range": "192.0.2.0/24", "ips": float64(2), "id": "trap",
+		"banSeconds": float64(60), "expires": "2026-11-15T03:01:00Z", "middleware": "test",
+	}
+	for k, v := range want {
+		if rt[0][k] != v {
+			t.Errorf("range-trap %s = %v, want %v", k, rt[0][k], v)
+		}
+	}
+
+	if rec := f.serve("192.0.2.3:1", "/", nil); rec.Code != http.StatusForbidden {
+		t.Errorf("other IP in the range: code %d, want 403", rec.Code)
+	}
+
+	blocks := logEvents(t, f.logs.String(), "block")
+	last := blocks[len(blocks)-1]
+
+	if last["action"] != "trap-ban" || last["range"] != "192.0.2.0/24" || last["cause"] != "trap" {
+		t.Errorf("block line = %v, want trap-ban with range 192.0.2.0/24", last)
+	}
+
+	// An allow rule passes a real user behind shared egress in the range.
+	if rec := f.serve("192.0.2.99:1", "/", nil); rec.Code != http.StatusOK {
+		t.Errorf("allowed IP in the range: code %d, want 200", rec.Code)
+	}
+}
+
+func TestServeRangeTrapBanPardon(t *testing.T) {
+	f := newFixture(t, rangeRules, func(c *Config) { c.RangeBanThreshold = 2 })
+
+	f.serve("192.0.2.1:1", "/trap", nil)
+	f.serve("192.0.2.2:1", "/trap", nil)
+
+	f.clock.advance(time.Second)
+	appendFile(t, f.path, `{"id":"ops:pardon","kind":"ip","match":"192.0.2.3","action":"pardon","added":"`+
+		f.clock.now().Format(time.RFC3339Nano)+`"}`+"\n")
+	f.clock.advance(10 * time.Second)
+
+	if rec := f.serve("192.0.2.3:1", "/", nil); rec.Code != http.StatusOK {
+		t.Fatalf("pardoned IP in the range: code %d, want 200", rec.Code)
+	}
+
+	pardons := logEvents(t, f.logs.String(), "pardon")
+	if len(pardons) != 1 || pardons[0]["range"] != "192.0.2.0/24" || pardons[0]["id"] != "ops:pardon" || pardons[0]["cause"] != "trap" {
+		t.Errorf("pardon lines = %v", pardons)
+	}
+
+	if rec := f.serve("192.0.2.4:1", "/", nil); rec.Code != http.StatusOK {
+		t.Errorf("other IP in the lifted range: code %d, want 200", rec.Code)
+	}
+
+	if rec := f.serve("192.0.2.1:1", "/", nil); rec.Code != http.StatusForbidden {
+		t.Errorf("trap-banned IP in the lifted range: code %d, want 403", rec.Code)
 	}
 }
