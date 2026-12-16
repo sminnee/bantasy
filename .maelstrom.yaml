@@ -1,0 +1,6 @@
+install_cmd: "go mod download && npm --prefix site ci"
+services:
+  site:
+    ports: [SITE_APP]
+    dir: site
+    command: npm start -- --port ${SITE_APP_PORT}
