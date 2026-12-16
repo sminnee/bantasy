@@ -77,7 +77,7 @@ There is no API. A tool that is sure appends a ban with an `expires`. A tool tha
 
 ### Trap bans stay in memory
 
-A `ban-ip` match puts the client IP in an in-memory table for `banSeconds`. bantasy does not write the ban to a rule file, for two reasons. ConfigMap mounts are read-only. Several Traefik pods would write at the same time.
+A `ban-ip` match puts the client IP in an in-memory table for `banSeconds`, doubled for a repeat trap ban ([ADR 0003](0003-repeat-trap-bans.md)). bantasy does not write the ban to a rule file, for two reasons. ConfigMap mounts are read-only. Several Traefik pods would write at the same time.
 
 So a trap ban is per pod and lost on restart. To make it shared and lasting, bantasy logs one JSON `bantasy.trap` line (see the README, "Trap bans"). An external writer can turn it into a ban in a shared rule file, with `cause` set to the trap rule's `id`.
 
