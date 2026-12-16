@@ -26,7 +26,7 @@ The plugin is one package at the repo root, stdlib only, no `unsafe`, no cgo.
 - `ruleset.go` — the rule set: lazy reload from the request path (try-lock, mtime + size), expiry-driven recompile, injectable clock.
 - `rules.go` — JSONL parse with per-line warnings, `compile` to allow and block lists, `match`.
 - `iprange.go` — IP prefixes as sorted 16-byte ranges with a running max end.
-- `trapban.go` — the bounded in-memory trap-ban table.
+- `trapban.go` — the bounded in-memory trap-ban table, with the strike history of each IP: doubling, extension, forget time.
 - `conformance_test.go` — runs `parseRule` over `cmd/bantasy/testdata/lines.jsonl`.
 
 `cmd/bantasy/` is the rule CLI, a separate `package main`, stdlib only. The plugin never imports it, so Yaegi never loads it, and the Yaegi constraints below do not apply to it.

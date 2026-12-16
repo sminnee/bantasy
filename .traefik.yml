@@ -16,3 +16,6 @@ testData:
   logBlocks: true
   trapBanSeconds: 28800
   trapBanMax: 10000
+  rangeBanThreshold: 3
+  trapBanCapSeconds: 2764800
+  strikeMemorySeconds: 2592000
