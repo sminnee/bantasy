@@ -105,7 +105,7 @@ func TestRuleSetAppendAndPartialLine(t *testing.T) {
 		t.Errorf("a bad line blocked the file's other rules: got %q", got)
 	}
 
-	if !strings.Contains(logs.String(), `"level":"warn"`) || !strings.Contains(logs.String(), "line 2") {
+	if !strings.Contains(logs.String(), `"severity_text":"WARN"`) || !strings.Contains(logs.String(), "line 2") {
 		t.Errorf("no warning with the line number for the bad line: %s", logs)
 	}
 
@@ -237,7 +237,7 @@ func TestRuleSetUnreadableFileKeepsRules(t *testing.T) {
 		t.Errorf("unreadable file lost its rules: got %q, want a", got)
 	}
 
-	if !strings.Contains(logs.String(), `"level":"error"`) {
+	if !strings.Contains(logs.String(), `"severity_text":"ERROR"`) {
 		t.Errorf("no error logged: %s", logs)
 	}
 }

@@ -27,7 +27,7 @@ A pardon is an `ip` rule with action `pardon` and an `added` time:
 | `expires` | Optional. An expired pardon lifts nothing. |
 | Other kinds, or no `added` | A bad line. The reader logs a warning. |
 
-When a request hits a trap ban (step 3 of the evaluation order), bantasy checks the pardons. When a pardon matches the client IP, and the ban was set before the pardon's `added`, bantasy removes the trap ban. It logs one `pardon` line, and goes on to step 4 as if there was no ban. A later trap rule match bans the IP again.
+When a request hits a trap ban (step 3 of the evaluation order), bantasy checks the pardons. When a pardon matches the client IP, and the ban was set before the pardon's `added`, bantasy removes the trap ban. It logs one `bantasy.pardon` line, and goes on to step 4 as if there was no ban. A later trap rule match bans the IP again.
 
 The `added` limit is the reason a pardon is not an allow rule. An allow rule passes every later bad request too, so a person cannot test the trap again until they remove the rule. A pardon is used once per ban.
 
