@@ -159,7 +159,7 @@ func TestServeTrapBan(t *testing.T) {
 {"id":"ops:ban","kind":"ip","match":"192.0.2.5"}
 `, nil)
 
-	if rec := f.serve("192.0.2.1:1", "/wp-admin/", nil); rec.Code != http.StatusForbidden {
+	if rec := f.serve("192.0.2.1:1", "/wp-admin/?x=1", nil); rec.Code != http.StatusForbidden {
 		t.Fatalf("trap path: code %d, want 403", rec.Code)
 	}
 
@@ -193,7 +193,7 @@ func TestServeTrapBan(t *testing.T) {
 
 	wantTrap := map[string]any{
 		"event.name": "bantasy.trap", "otel.scope.name": "bantasy", "bantasy.middleware": "test",
-		"client.address": "192.0.2.1",
+		"client.address": "192.0.2.1", "url.path": "/wp-admin/", "url.query": "x=1",
 		"bantasy.rule.id": "repo:admin-probe", "bantasy.ban.seconds": float64(60),
 		"bantasy.ban.expires": "2026-11-15T03:01:00Z",
 	}
@@ -485,7 +485,7 @@ func TestServeRangeTrapBan(t *testing.T) {
 	f := newFixture(t, rangeRules, func(c *Config) { c.RangeBanThreshold = 2 })
 
 	f.serve("192.0.2.1:1", "/trap", nil)
-	f.serve("192.0.2.2:1", "/trap", nil)
+	f.serve("192.0.2.2:1", "/trap?x=1", nil)
 
 	rt := logEvents(t, f.logs.String(), "bantasy.range_trap")
 	if len(rt) != 1 {
@@ -494,7 +494,7 @@ func TestServeRangeTrapBan(t *testing.T) {
 
 	want := map[string]any{
 		"event.name": "bantasy.range_trap", "otel.scope.name": "bantasy", "bantasy.middleware": "test",
-		"client.address": "192.0.2.2",
+		"client.address": "192.0.2.2", "url.path": "/trap", "url.query": "x=1",
 		"bantasy.ban.range": "192.0.2.0/24", "bantasy.ban.ips": float64(2), "bantasy.rule.id": "trap",
 		"bantasy.ban.seconds": float64(60), "bantasy.ban.expires": "2026-11-15T03:01:00Z",
 	}

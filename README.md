@@ -182,7 +182,7 @@ A trap ban holds one exact address, or one IPv4 prefix (a range trap ban, below)
 For each trap ban, bantasy logs one JSON line to stdout:
 
 ```json
-{"otel.scope.name":"bantasy","event.name":"bantasy.trap","bantasy.middleware":"bantasy@file","client.address":"192.0.2.20","bantasy.rule.id":"repo:php-probe","bantasy.rule.reason":"PHP scanner","bantasy.ban.seconds":86400,"bantasy.ban.expires":"2026-11-16T03:00:00Z"}
+{"otel.scope.name":"bantasy","event.name":"bantasy.trap","bantasy.middleware":"bantasy@file","client.address":"192.0.2.20","url.path":"/index.php","url.query":"x=1","bantasy.rule.id":"repo:php-probe","bantasy.rule.reason":"PHP scanner","bantasy.ban.seconds":86400,"bantasy.ban.expires":"2026-11-16T03:00:00Z"}
 ```
 
 To undo a trap ban, run `bantasy unban 192.0.2.20`. It writes a pardon to the dynamic rule file, with `added` set to the current time:
@@ -212,10 +212,10 @@ Each pod counts only the trap bans in its own table. With several pods, each pod
 
 A range trap ban also blocks real users who share the prefix, for example behind Cloudflare WARP or iCloud Private Relay. An allow rule passes them, and it is the lasting fix. A pardon of any IP in the prefix lifts the whole range trap ban: `bantasy unban <ip>` lifts it at that IP's next request. When that IP also has its own trap ban, the first request lifts the IP's trap ban and the next request lifts the range trap ban. The next trap in the prefix can set a new range trap ban, and the pardon does not lift it.
 
-For each range trap ban, bantasy logs one line. `client.address` is the IP that reached the threshold, and `bantasy.ban.ips` is the number of trap-banned IPs in the prefix:
+For each range trap ban, bantasy logs one line. `client.address` is the IP that reached the threshold, `url.path` and `url.query` are its request, and `bantasy.ban.ips` is the number of trap-banned IPs in the prefix:
 
 ```json
-{"otel.scope.name":"bantasy","event.name":"bantasy.range_trap","bantasy.middleware":"bantasy@file","client.address":"104.28.219.200","bantasy.ban.range":"104.28.219.0/24","bantasy.ban.ips":4,"bantasy.rule.id":"repo:php-probe","bantasy.ban.seconds":86400,"bantasy.ban.expires":"2026-11-16T03:00:00Z"}
+{"otel.scope.name":"bantasy","event.name":"bantasy.range_trap","bantasy.middleware":"bantasy@file","client.address":"104.28.219.200","url.path":"/wp-login.php","bantasy.ban.range":"104.28.219.0/24","bantasy.ban.ips":4,"bantasy.rule.id":"repo:php-probe","bantasy.ban.seconds":86400,"bantasy.ban.expires":"2026-11-16T03:00:00Z"}
 ```
 
 ## Log lines
@@ -253,6 +253,7 @@ Earlier versions used other names. Change saved log queries, dashboards and aler
 | `middleware` | `bantasy.middleware` |
 | `clientIp` | `client.address` |
 | `uri` | `url.path` and `url.query` |
+| (none on trap and range-trap lines) | `url.path` and `url.query` |
 | `id`, `kind`, `match`, `reason`, `source` | `bantasy.rule.id`, `bantasy.rule.kind`, `bantasy.rule.match`, `bantasy.rule.reason`, `bantasy.rule.source` |
 | `cause` | `bantasy.cause` |
 | `action` | `bantasy.action` |

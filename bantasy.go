@@ -138,7 +138,7 @@ func (b *Bantasy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		return
 	case actionBanIP:
 		if ip.IsValid() {
-			b.trap(ip, d.rule)
+			b.trap(req, ip, d.rule)
 		}
 	}
 
@@ -147,7 +147,7 @@ func (b *Bantasy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 
 // trap puts ip in the trap-ban table and logs a trap line, and one
 // range-trap line for each range trap ban that the trap ban sets off.
-func (b *Bantasy) trap(ip netip.Addr, r *rule) {
+func (b *Bantasy) trap(req *http.Request, ip netip.Addr, r *rule) {
 	d := b.trapBan
 	if r.BanSeconds > 0 {
 		d = time.Duration(r.BanSeconds) * time.Second
@@ -159,6 +159,7 @@ func (b *Bantasy) trap(ip netip.Addr, r *rule) {
 
 	ev := b.event(eventTrap)
 	ev[fieldClientAddress] = ip.String()
+	logURL(ev, req)
 	ev[fieldRuleID] = r.ID
 	ev[fieldRuleReason] = r.Reason
 	ev[fieldBanSeconds] = int(d / time.Second)
@@ -168,6 +169,7 @@ func (b *Bantasy) trap(ip netip.Addr, r *rule) {
 	for _, rb := range ranges {
 		ev := b.event(eventRangeTrap)
 		ev[fieldClientAddress] = ip.String()
+		logURL(ev, req)
 		ev[fieldBanRange] = rb.prefix.String()
 		ev[fieldBanIPs] = rb.ips
 		ev[fieldRuleID] = r.ID
