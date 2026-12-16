@@ -1,0 +1,12 @@
+---
+layout: base.liquid
+title: "bantasy: behaviour-based banning for Traefik on Kubernetes"
+---
+<section class="hero">
+  <div>
+    <h1>Don’t roll the dice.<br>Block bad actors fast.</h1>
+    <p class="lede">bantasy is a behaviour-based banning plugin for Traefik on Kubernetes. A client that probes for <code>/wp-login.php</code> is banned at the edge, and stays out longer each time it comes back.</p>
+    <p class="actions"><a class="btn primary" href="#install">Install</a><a class="btn" href="https://github.com/sminnee/bantasy">GitHub</a></p>
+  </div>
+  {% render "d20.liquid", class: "die", label: "A twenty-sided die with BAN on its top face", text: "BAN" %}
+</section>
