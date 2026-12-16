@@ -4,3 +4,5 @@
 .env
 AGENTS.md
 /cmd/bantasy/bantasy
+/site/_site/
+/site/node_modules/

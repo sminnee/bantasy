@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+<div class="wrap">
+<header class="site-header">
+  <a class="brand" href="/">{% render "d20.liquid", class: "mark" %}<span><span class="ban">ban</span>tasy</span></a>
+  <nav>
+    <a href="#features">Features</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/sminnee/bantasy#readme">Reference</a>
+    <a href="https://github.com/sminnee/bantasy">GitHub</a>
+  </nav>
+</header>
+<main>
+{{ content }}
+</main>
+<footer class="site-footer">
+  <span>
+    <a href="https://github.com/sminnee/bantasy">GitHub</a>
+    <a href="https://github.com/sminnee/bantasy#readme">Reference</a>
+    <a href="https://plugins.traefik.io/plugins/6af9678616f31acd48b1a81a/bantasy">Traefik Plugin Catalog</a>
+  </span>
+  <span><a href="https://github.com/sminnee/bantasy/blob/main/LICENSE">MIT licence</a> · Sam Minnée</span>
+</footer>
+</div>
+</body>
+</html>
