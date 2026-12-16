@@ -206,7 +206,7 @@ A swarm of bots can use many IPs in one network. With `rangeBanThreshold` set to
 | /20 | 4N |
 | /18 | 8N |
 
-The threshold doubles at each level, so a narrow prefix reaches its threshold first. A range trap ban blocks every IP in the prefix. It lasts the `banSeconds` of the trap ban that set it off, and it is an entry in the same table. An expired trap ban does not count. `0`, the default, sets no range trap bans. IPv6 addresses set none.
+The threshold doubles at each level, so a narrow prefix reaches its threshold first. A range trap ban blocks every IP in the prefix. It lasts the `banSeconds` of the trap ban that set it off, and it is an entry in the same table. An expired trap ban does not count. The default is `3`. `0` sets no range trap bans. IPv6 addresses set none.
 
 Each pod counts only the trap bans in its own table. With several pods, each pod reaches the threshold later.
 
@@ -252,7 +252,7 @@ A rule-file problem has `level` (`info`, `warn` or `error`), `file` and `msg`.
 | `logBlocks` | `true` | Log one JSON line per blocked request. |
 | `trapBanSeconds` | `28800` (8 hours) | Trap-ban time for a `ban-ip` rule with no `banSeconds`. |
 | `trapBanMax` | `10000` | Maximum entries in the trap-ban table. |
-| `rangeBanThreshold` | `0` (off) | Trap-banned IPs in one IPv4 /24 that set a range trap ban on it. `0` sets none. See "Range trap bans". |
+| `rangeBanThreshold` | `3` | Trap-banned IPs in one IPv4 /24 that set a range trap ban on it. `0` sets none. See "Range trap bans". |
 
 The block response always has `Cache-Control: no-store`, so a CDN that obeys origin cache headers does not cache a block.
 

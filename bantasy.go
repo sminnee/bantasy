@@ -45,6 +45,7 @@ func CreateConfig() *Config {
 		LogBlocks:         true,
 		TrapBanSeconds:    28800,
 		TrapBanMax:        10000,
+		RangeBanThreshold: 3,
 	}
 }
 
