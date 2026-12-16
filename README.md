@@ -175,14 +175,22 @@ The script uses the default targets. Do not pin both ConfigMaps with `--configma
 
 ## Trap bans
 
-A `ban-ip` match blocks the request and bans the client IP for `banSeconds`, or for `trapBanSeconds`. The ban is held in memory. Each Traefik pod has its own trap-ban table, and a restart clears it. The table holds at most `trapBanMax` entries. When it is full, bantasy drops expired entries (at most once a minute), then one trap ban on one IP, or a range trap ban when no trap ban on one IP is left.
+A `ban-ip` match blocks the request and bans the client IP for `banSeconds`, or for `trapBanSeconds`. This is the base time. A repeat trap ban on the same IP lasts longer (see "Repeat trap bans"). The ban is held in memory. Each Traefik pod has its own trap-ban table, and a restart clears it.
+
+The table holds at most `trapBanMax` entries: live trap bans, range trap bans and strike history. When it is full, bantasy first drops the entries past their forget time, then all strike history (at most once a minute). When it is still full, it drops one trap ban on one IP, or a range trap ban when no trap ban on one IP is left.
 
 A trap ban holds one exact address, or one IPv4 prefix (a range trap ban, below). An IPv6 client can move to another address in its own /64 and escape it.
 
-For each trap ban, bantasy logs one JSON line to stdout:
+For each trap ban, bantasy logs one JSON line to stdout. `bantasy.ban.strikes` is the strike count, and `bantasy.ban.seconds` is the ban's own time:
 
 ```json
-{"otel.scope.name":"bantasy","event.name":"bantasy.trap","bantasy.middleware":"bantasy@file","client.address":"192.0.2.20","url.path":"/index.php","url.query":"x=1","bantasy.rule.id":"repo:php-probe","bantasy.rule.reason":"PHP scanner","bantasy.ban.seconds":86400,"bantasy.ban.expires":"2026-11-16T03:00:00Z"}
+{"otel.scope.name":"bantasy","event.name":"bantasy.trap","bantasy.middleware":"bantasy@file","client.address":"192.0.2.20","url.path":"/index.php","url.query":"x=1","bantasy.rule.id":"repo:php-probe","bantasy.rule.reason":"PHP scanner","bantasy.ban.strikes":1,"bantasy.ban.seconds":86400,"bantasy.ban.expires":"2026-11-16T03:00:00Z"}
+```
+
+A banned IP that matches a trap rule again is blocked, and its ban end moves to at least now plus the ban's own time. This is not a new strike, so the time does not double. A bot that probes all day stays banned until it stops for one full ban time. bantasy logs a `bantasy.trap_extend` line instead of a trap line. `bantasy.rule.id` is the trap rule that matched, and `bantasy.cause` is the trap rule of the ban:
+
+```json
+{"otel.scope.name":"bantasy","event.name":"bantasy.trap_extend","bantasy.middleware":"bantasy@file","client.address":"192.0.2.20","url.path":"/wp-login.php","bantasy.rule.id":"repo:wp-probe","bantasy.cause":"repo:php-probe","bantasy.ban.strikes":1,"bantasy.ban.seconds":86400,"bantasy.ban.expires":"2026-11-16T05:00:00Z"}
 ```
 
 To undo a trap ban, run `bantasy unban 192.0.2.20`. It writes a pardon to the dynamic rule file, with `added` set to the current time:
@@ -193,7 +201,21 @@ To undo a trap ban, run `bantasy unban 192.0.2.20`. It writes a pardon to the dy
 
 At the next request from the IP, bantasy removes each trap ban set before `added`, and logs a `bantasy.pardon` line with the pardon's `id` in `bantasy.rule.id` and the trap rule's `id` in `bantasy.cause`. A later trap rule match bans the IP again, so you can test a trap more than once. A pardon with an `added` more than 5 minutes after the pod's clock lifts nothing, and bantasy logs a warning when it loads. A pardon does not lift a ban, so `unban` also removes the bans with the same match. [ADR 0002](docs/adr/0002-pardon-and-default-rule-files.md) gives the reasons.
 
-To make a trap ban shared and lasting, an external writer can turn this line into a ban in a rule file, with the rule field `cause` set to the trap rule's `id`.
+To make a trap ban shared and lasting, an external writer can turn the trap line into a ban in a rule file, with the rule field `cause` set to the trap rule's `id`.
+
+### Repeat trap bans
+
+Each strike on an IP lasts twice as long as its last trap ban, up to `trapBanCapSeconds` (default 32 days). With a 24-hour base, the strikes last 1, 2, 4, 8, 16, then 32 days. With the 8-hour default base, the eighth strike is capped at 32 days. A strike never lasts less than the base time of its trap rule.
+
+bantasy keeps an expired trap ban as strike history until its forget time: `strikeMemorySeconds` (default 30 days) after the ban ends. A trap ban after the forget time is strike 1 again, at the base time. `strikeMemorySeconds: 0` turns doubling off.
+
+A pardon also resets the doubling, even for a ban that already expired. The next trap ban on the IP is strike 1.
+
+The strike history is per pod, in memory:
+
+- A Traefik restart clears it. The next trap ban on each IP is strike 1.
+- Each pod counts only its own trap bans. With several pods, an IP doubles at a different rate on each.
+- A shared IP, such as a NAT or a mobile carrier, doubles for its real users too. The cap limits this. `bantasy unban` resets it, and an allow rule is the lasting fix.
 
 ### Range trap bans
 
@@ -206,7 +228,9 @@ A swarm of bots can use many IPs in one network. With `rangeBanThreshold` set to
 | /20 | 4N |
 | /18 | 8N |
 
-The threshold doubles at each level, so a narrow prefix reaches its threshold first. A range trap ban blocks every IP in the prefix. It lasts the `banSeconds` of the trap ban that set it off, and it is an entry in the same table. An expired trap ban does not count. The default is `3`. `0` sets no range trap bans. IPv6 addresses set none.
+The threshold doubles at each level, so a narrow prefix reaches its threshold first. An expired trap ban does not count. The default is `3`. `0` sets no range trap bans. IPv6 addresses set none. A range trap ban blocks every IP in the prefix. It lasts the base time of the trap rule that set it off, and never doubles. It is an entry in the same table.
+
+A trap or trap extension from an IP inside a live range trap ban also moves the end of each live range trap ban that holds the IP, to at least now plus that range trap ban's own time. So a swarm stays out until the whole prefix stops trapping for one base time. bantasy logs one `bantasy.range_extend` line for each range trap ban it moves. A probing swarm can write up to four range-extend lines per trapped request.
 
 Each pod counts only the trap bans in its own table. With several pods, each pod reaches the threshold later.
 
@@ -218,17 +242,37 @@ For each range trap ban, bantasy logs one line. `client.address` is the IP that 
 {"otel.scope.name":"bantasy","event.name":"bantasy.range_trap","bantasy.middleware":"bantasy@file","client.address":"104.28.219.200","url.path":"/wp-login.php","bantasy.ban.range":"104.28.219.0/24","bantasy.ban.ips":4,"bantasy.rule.id":"repo:php-probe","bantasy.ban.seconds":86400,"bantasy.ban.expires":"2026-11-16T03:00:00Z"}
 ```
 
+A range-extend line has the same fields, except `bantasy.ban.ips`. `bantasy.rule.id` is the trap rule that the request matched, and `bantasy.ban.expires` is the new end.
+
 ## Log lines
 
 bantasy logs one JSON object per line to stdout. It leaves out fields with an empty value.
 
-A block, when `logBlocks` is on:
+Each blocked request writes one line, and its `event.name` says what happened. A change of ban state writes extra lines. Every line of a request has `client.address`, `url.path` and `url.query`.
+
+| `event.name` | When | Ban effect | Logged with `logBlocks: false` |
+|---|---|---|---|
+| `bantasy.trap` | The request matched a trap rule. | New trap ban: the base time, or doubled for a repeat. | Yes |
+| `bantasy.trap_block` | A trap ban blocked the request. The request matched no trap rule. | None. | No |
+| `bantasy.trap_extend` | A banned IP matched a trap rule again. | The ban end moves to now plus the ban's time. No new strike. | Yes |
+| `bantasy.block` | A rule blocked the request: an `ip` ban, a `path`, `user-agent` or `referrer` block rule, or a trap rule when the client IP is not valid. | None. | No |
+| `bantasy.range_trap` | A trap pushed an IPv4 prefix over the threshold. Extra line. | New range trap ban. | Yes |
+| `bantasy.range_extend` | A trap or trap extension came from an IP in a live range trap ban. One extra line per range trap ban moved. | The range end moves to now plus its base time. | Yes |
+| `bantasy.pardon` | A pardon lifted a trap ban. Extra line. | The ban and its strikes are cleared. | Yes |
+
+A block:
 
 ```json
-{"otel.scope.name":"bantasy","event.name":"bantasy.block","bantasy.middleware":"bantasy@file","bantasy.action":"block","bantasy.rule.kind":"ip","bantasy.rule.match":"203.0.113.7","bantasy.rule.id":"ops:203.0.113.7","bantasy.cause":"smartypants:email-domain:spam.example","bantasy.rule.reason":"sign-up abuse","bantasy.rule.source":"ops","client.address":"203.0.113.7","url.path":"/signup","url.query":"ref=ad"}
+{"otel.scope.name":"bantasy","event.name":"bantasy.block","bantasy.middleware":"bantasy@file","bantasy.rule.kind":"ip","bantasy.rule.match":"203.0.113.7","bantasy.rule.id":"ops:203.0.113.7","bantasy.cause":"smartypants:email-domain:spam.example","bantasy.rule.reason":"sign-up abuse","bantasy.rule.source":"ops","client.address":"203.0.113.7","url.path":"/signup","url.query":"ref=ad"}
 ```
 
-A block by a trap ban has `bantasy.action` `trap-ban`, no `bantasy.rule.id`, `bantasy.rule.kind` or `bantasy.rule.match`, and the trap rule's `id` in `bantasy.cause`. A block by a range trap ban also has the prefix in `bantasy.ban.range`. The trap line is shown under "Trap bans".
+A trap-block line has the trap rule's `id` in `bantasy.cause` and the ban end in `bantasy.ban.expires`. It has no `bantasy.rule.id`, `bantasy.rule.kind` or `bantasy.rule.match`. A block by a range trap ban also has the prefix in `bantasy.ban.range`:
+
+```json
+{"otel.scope.name":"bantasy","event.name":"bantasy.trap_block","bantasy.middleware":"bantasy@file","client.address":"192.0.2.20","url.path":"/","bantasy.cause":"repo:php-probe","bantasy.rule.reason":"PHP scanner","bantasy.ban.expires":"2026-11-16T03:00:00Z"}
+```
+
+The trap, trap-extend, range-trap and range-extend lines are shown under "Trap bans".
 
 A pardon:
 
@@ -256,7 +300,7 @@ Earlier versions used other names. Change saved log queries, dashboards and aler
 | (none on trap and range-trap lines) | `url.path` and `url.query` |
 | `id`, `kind`, `match`, `reason`, `source` | `bantasy.rule.id`, `bantasy.rule.kind`, `bantasy.rule.match`, `bantasy.rule.reason`, `bantasy.rule.source` |
 | `cause` | `bantasy.cause` |
-| `action` | `bantasy.action` |
+| `action` (`block`, `ban-ip`, `trap-ban`) | none: `event.name` (`bantasy.block`, `bantasy.trap`, `bantasy.trap_block`) |
 | `banSeconds`, `expires` | `bantasy.ban.seconds`, `bantasy.ban.expires` |
 | `range`, `ips` | `bantasy.ban.range`, `bantasy.ban.ips` |
 | `level` (`info`, `warn`, `error`) | `severity_text` (`INFO`, `WARN`, `ERROR`) |
@@ -271,14 +315,16 @@ Earlier versions used other names. Change saved log queries, dashboards and aler
 | `statusCode` | `403` | Status of the block response. |
 | `body` | `""` | Plain-text body of the block response. |
 | `clientIpHeader` | `""` | Header that holds the client IP, such as `X-Real-Ip`. It must hold one value that a trusted proxy sets. bantasy uses its first comma-separated value. Empty, missing or bad: bantasy uses the request's remote address. |
-| `logBlocks` | `true` | Log one JSON line per blocked request. |
+| `logBlocks` | `true` | Log `bantasy.block` and `bantasy.trap_block` lines. Other lines are always logged. |
 | `trapBanSeconds` | `28800` (8 hours) | Trap-ban time for a `ban-ip` rule with no `banSeconds`. |
 | `trapBanMax` | `10000` | Maximum entries in the trap-ban table. |
 | `rangeBanThreshold` | `3` | Trap-banned IPs in one IPv4 /24 that set a range trap ban on it. `0` sets none. See "Range trap bans". |
+| `trapBanCapSeconds` | `2764800` (32 days) | The longest time that doubling gives a trap ban. See "Repeat trap bans". |
+| `strikeMemorySeconds` | `2592000` (30 days) | How long after a trap ban ends the next one on the IP still doubles. `0` turns doubling off. |
 
 The block response always has `Cache-Control: no-store`, so a CDN that obeys origin cache headers does not cache a block.
 
-All Middlewares with the same `files`, `reloadSeconds`, `trapBanMax` and `rangeBanThreshold` share one rule set and one trap-ban table. A trap on one route bans the IP on all of them.
+All Middlewares with the same `files`, `reloadSeconds`, `trapBanMax`, `rangeBanThreshold`, `trapBanCapSeconds` and `strikeMemorySeconds` share one rule set and one trap-ban table. A trap on one route bans the IP on all of them.
 
 Traefik replaces `X-Real-Ip` with the remote address unless the entry point trusts the sender. Behind a CDN, set `forwardedHeaders.trustedIPs` on the entry point to the CDN's ranges. Do not use `X-Forwarded-For`: its first value is whatever the client sent.
 

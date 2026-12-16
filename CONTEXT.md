@@ -6,7 +6,7 @@ _Avoid_: entry, pattern (use "match" for the pattern field).
 **Rule file**: a JSONL file of rules. Any tool can add a rule by appending a line. Several tools share one rule file.
 _Avoid_: ban list, config file.
 
-**Rule set**: the live rules that bantasy compiled from one list of rule files. All Middlewares with the same files, `reloadSeconds`, `trapBanMax` and `rangeBanThreshold` share one rule set and one trap-ban table.
+**Rule set**: the live rules that bantasy compiled from one list of rule files. All Middlewares with the same files, `reloadSeconds`, `trapBanMax`, `rangeBanThreshold`, `trapBanCapSeconds` and `strikeMemorySeconds` share one rule set and one trap-ban table.
 _Avoid_: ruleset (one word); snapshot, which names the compiled form inside a rule set.
 
 **Kind**: what a rule matches: `ip`, `path`, `user-agent` or `referrer`.
@@ -25,6 +25,16 @@ _Avoid_: fail2ban rule, honeypot.
 
 **Trap ban**: an entry in the in-memory trap-ban table. It blocks every request from one client IP, or from one IPv4 prefix for a range trap ban, until it expires or a pardon lifts it. Each Traefik pod has its own table, and a restart clears it.
 _Avoid_: temporary ban, jail.
+
+**Strike**: one trap ban on one IP, counted for the doubling. Each strike lasts twice as long as the last, up to `trapBanCapSeconds`. The table keeps an IP's strike history until `strikeMemorySeconds` after its last trap ban ends. A pardon resets it. A range trap ban is not a strike.
+_Avoid_: offence, repeat count.
+
+**Base time**: the time of a strike-1 trap ban: the trap rule's `banSeconds`, or `trapBanSeconds`. A range trap ban always lasts its base time.
+
+**Forget time**: `strikeMemorySeconds` after a trap ban ends. Until then the table keeps the expired trap ban as strike history.
+
+**Trap extension**: a trap rule match from an IP with its own live trap ban. It moves the ban end to now plus the ban's time. It is not a strike.
+_Avoid_: re-ban, refresh.
 
 **Range trap ban**: a trap ban on an IPv4 /24, /22, /20 or /18, set when enough trap-banned IPs fall in it: N, 2N, 4N or 8N for N = `rangeBanThreshold`.
 _Avoid_: subnet ban, range ban (a ban is a rule).
