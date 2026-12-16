@@ -6,7 +6,7 @@ _Avoid_: entry, pattern (use "match" for the pattern field).
 **Rule file**: a JSONL file of rules. Any tool can add a rule by appending a line. Several tools share one rule file.
 _Avoid_: ban list, config file.
 
-**Rule set**: the live rules that bantasy compiled from one list of rule files. All Middlewares with the same files, `reloadSeconds` and `trapBanMax` share one rule set and one trap-ban table.
+**Rule set**: the live rules that bantasy compiled from one list of rule files. All Middlewares with the same files, `reloadSeconds`, `trapBanMax` and `rangeBanThreshold` share one rule set and one trap-ban table.
 _Avoid_: ruleset (one word); snapshot, which names the compiled form inside a rule set.
 
 **Kind**: what a rule matches: `ip`, `path`, `user-agent` or `referrer`.
@@ -23,8 +23,11 @@ _Avoid_: whitelist.
 **Trap rule**: a rule with action `ban-ip`. A match blocks the request and gives the client IP a trap ban.
 _Avoid_: fail2ban rule, honeypot.
 
-**Trap ban**: an entry in the in-memory trap-ban table. It blocks every request from one client IP until it expires or a pardon lifts it. Each Traefik pod has its own table, and a restart clears it.
+**Trap ban**: an entry in the in-memory trap-ban table. It blocks every request from one client IP, or from one IPv4 prefix for a range trap ban, until it expires or a pardon lifts it. Each Traefik pod has its own table, and a restart clears it.
 _Avoid_: temporary ban, jail.
+
+**Range trap ban**: a trap ban on an IPv4 /24, /22, /20 or /18, set when enough trap-banned IPs fall in it: N, 2N, 4N or 8N for N = `rangeBanThreshold`.
+_Avoid_: subnet ban, range ban (a ban is a rule).
 
 **Pardon**: an `ip` rule with action `pardon` and a required `added`. It lifts each trap ban on a matching IP that was set before its `added`. A later trap ban on the same IP stays. It does not lift a ban.
 _Avoid_: unban rule, whitelist.

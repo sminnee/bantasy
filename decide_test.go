@@ -20,7 +20,7 @@ func TestDecideOrder(t *testing.T) {
 `, t0)
 
 	trapRule := &rule{ID: "trap-rule"}
-	traps := newTrapTable(10)
+	traps := newTrapTable(10, 0)
 
 	// Bans set one second before the pardons' added time, except
 	// 198.51.100.8, set at it.
