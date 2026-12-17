@@ -1,0 +1,46 @@
+<section class="group" id="install">
+  <h2>Two steps.</h2>
+  <ol class="steps">
+    <li>
+      <h3>Install bantasy as a Traefik middleware</h3>
+      <p>Add the plugin to the Traefik Helm values, mount the two ConfigMaps, and add the Middleware to your routes.</p>
+      <div class="pair">
+        <figure>
+          <figcaption>Traefik Helm values</figcaption>
+<pre class="code"><code>experimental:
+  plugins:
+    bantasy:
+      moduleName: <span class="k">github.com/sminnee/bantasy</span>
+      version: <span class="k">vX.Y.Z</span> # a release tag of this repo
+volumes:
+  - name: bantasy-static
+    mountPath: /etc/bantasy/static
+    type: configMap
+  - name: bantasy-dynamic
+    mountPath: /etc/bantasy/dynamic
+    type: configMap</code></pre>
+        </figure>
+        <figure>
+          <figcaption>Middleware</figcaption>
+<pre class="code"><code>apiVersion: traefik.io/v1alpha1
+kind: <span class="k">Middleware</span>
+metadata:
+  name: <span class="k">bantasy</span>
+  namespace: traefik
+spec:
+  plugin:
+    bantasy:
+      clientIpHeader: X-Real-Ip</code></pre>
+        </figure>
+      </div>
+    </li>
+    <li>
+      <h3>Use the CLI</h3>
+      <p>The CLI writes to the ConfigMaps with <code>kubectl</code>. Add your first trap rule, then list the rules.</p>
+<pre class="code"><code><span class="p">$ </span>go install <span class="k">github.com/sminnee/bantasy/cmd/bantasy@latest</span>
+<span class="p">$ </span>bantasy <span class="k">add path</span> '(?i)\.php($|\?)' --action <span class="ban">ban-ip</span> --reason "PHP scanner"
+<span class="p">$ </span>bantasy <span class="k">list</span></code></pre>
+    </li>
+  </ol>
+  <p class="more"><a href="https://github.com/sminnee/bantasy#readme">The reference</a> has every rule field, command and setting.</p>
+</section>

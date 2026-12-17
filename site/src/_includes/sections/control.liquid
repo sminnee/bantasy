@@ -1,0 +1,33 @@
+<section class="group">
+  <h2>You decide. bantasy shows its work.</h2>
+  <p class="intro">Every ban has a reason that you can read and an undo that you can run.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Ban and pardon from the command line</h3>
+      <p>The <code>bantasy</code> CLI adds a ban, pardons an IP, lists each rule and looks up who holds an address. Each blocked request writes one JSON log line that names its rule or its cause.</p>
+    </div>
+    <div class="proof">
+<pre class="code"><code><span class="p">$ </span>bantasy <span class="k">add ip</span> 203.0.113.7 --reason "credential stuffing"
+<span class="p">$ </span>bantasy <span class="allow">unban</span> 203.0.113.7
+<span class="p">$ </span>bantasy <span class="k">ipinfo</span> 104.248.12.56</code></pre>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Built for Kubernetes, with nothing extra to run</h3>
+      <p>bantasy is one Traefik plugin and two ConfigMaps. The ConfigMaps hold the rules, and the plugin picks up each change without a restart.</p>
+    </div>
+    <div class="proof">
+      <ul class="tiles">
+        <li><del><span class="vh">not needed: </span>daemon</del></li>
+        <li><del><span class="vh">not needed: </span>database</del></li>
+        <li><del><span class="vh">not needed: </span>sidecar</del></li>
+        <li><del><span class="vh">not needed: </span>log parser</del></li>
+        <li class="kept">1 Traefik plugin</li>
+        <li class="kept">2 ConfigMaps</li>
+      </ul>
+    </div>
+  </div>
+</section>
