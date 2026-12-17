@@ -8,7 +8,7 @@
       <p>A trap rule matches the request path with a regular expression. The first match blocks the request and bans the client IP on every route.</p>
     </div>
     <div class="proof">
-<pre class="code"><code>{"id":"<span class="k">repo:php-probe</span>","kind":"<span class="k">path</span>",
+<pre class="code rule"><code>{"id":"<span class="k">repo:php-probe</span>","kind":"<span class="k">path</span>",
  "match":"<span class="k">(?i)\\.php($|\\?)</span>","action":"<span class="ban">ban-ip</span>",
  "reason":"PHP scanner","source":"repo"}</code></pre>
       <div class="trap-demo">
@@ -31,7 +31,7 @@ pardon  <span class="k">ops:pardon:192.0.2.20</span></code></pre></div>
       <p>A rule matches part of the <code>User-Agent</code> or <code>Referer</code> header. It blocks the request, or it bans the IP as a trap rule does.</p>
     </div>
     <div class="proof">
-<pre class="code"><code>{"id":"<span class="k">repo:badbot</span>","kind":"<span class="k">user-agent</span>",
+<pre class="code rule"><code>{"id":"<span class="k">repo:badbot</span>","kind":"<span class="k">user-agent</span>",
  "match":"<span class="k">BadBot</span>","reason":"scraper","source":"repo"}</code></pre>
     </div>
   </div>
@@ -42,7 +42,7 @@ pardon  <span class="k">ops:pardon:192.0.2.20</span></code></pre></div>
       <p>Your sign-up service sees a suspicious email domain. It runs <code>bantasy add ip</code>, and the client IP is banned at the edge. Each rule names its source and its cause.</p>
     </div>
     <div class="proof">
-<pre class="code"><code>{"id":"signup:ip:203.0.113.7","kind":"<span class="k">ip</span>",
+<pre class="code rule"><code>{"id":"signup:ip:203.0.113.7","kind":"<span class="k">ip</span>",
  "match":"<span class="k">203.0.113.7</span>","reason":"sign-up abuse",
  "source":"<span class="k">signup</span>",
  "cause":"<span class="k">signup:email-domain:spam.example</span>",

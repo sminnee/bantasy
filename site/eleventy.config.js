@@ -20,6 +20,7 @@ export default function (eleventyConfig) {
     if (!existsSync(src)) throw new Error(`font file not found: ${src}`);
   }
   eleventyConfig.addPassthroughCopy({ "src/css": "css" });
+  eleventyConfig.addPassthroughCopy({ "src/js": "js" });
   eleventyConfig.addPassthroughCopy(fonts);
 
   // Maelstrom gives the dev certificate in .env. Without it, serve HTTP.
