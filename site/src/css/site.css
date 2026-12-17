@@ -77,6 +77,10 @@ nav a:hover { color: var(--text); }
 /* Code: colour marks meaning. Base text is muted. */
 .k { color: var(--text); }
 .p { color: var(--muted); user-select: none; }
+.code-wrap { position: relative; }
+.code-wrap pre { padding-right: 72px; }
+.copy { position: absolute; top: 8px; right: 8px; font: 12px var(--mono); color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+.copy:hover { color: var(--text); }
 
 /* The trap demo: three steps, all shown. */
 .trap-demo { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
