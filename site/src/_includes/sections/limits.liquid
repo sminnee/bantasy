@@ -1,0 +1,9 @@
+<section class="group">
+  <h2>What bantasy does not do.</h2>
+  <ul class="limits">
+    <li>It does not share trap bans between Traefik pods. Each pod keeps its own in memory, and a restart clears them.</li>
+    <li>It does not limit request rates or inspect request bodies. It is not a web application firewall.</li>
+    <li>It does not ban an IPv6 /64. A trap ban holds one exact address.</li>
+    <li>It does not know who shares an IP. A subnet ban also blocks real users in that subnet, and an allow rule passes them.</li>
+  </ul>
+</section>

@@ -1,0 +1,38 @@
+<section class="group">
+  <h2>Bans grow when the behaviour goes on.</h2>
+  <p class="intro">One ban stops one probe. bantasy also answers the bot that comes back and the swarm that changes address.</p>
+
+  <div class="feature">
+    <div>
+      <h3>Longer bans for persistent IPs</h3>
+      <p>A banned IP that keeps probing stays banned: each probe moves the end of its ban. An IP that comes back after its ban gets a ban twice as long, up to 32 days.</p>
+    </div>
+    <div class="proof">
+      <ol class="strikes">
+        <li style="--h: 3"><span class="vh">Strike 1: 8 hours</span><span class="bar"></span><span aria-hidden="true">8h</span></li>
+        <li style="--h: 4"><span class="vh">Strike 2: 16 hours</span><span class="bar"></span><span aria-hidden="true">16h</span></li>
+        <li style="--h: 5"><span class="vh">Strike 3: 32 hours</span><span class="bar"></span><span aria-hidden="true">32h</span></li>
+        <li style="--h: 6"><span class="vh">Strike 4: 64 hours</span><span class="bar"></span><span aria-hidden="true">64h</span></li>
+        <li style="--h: 7"><span class="vh">Strike 5: 5 days</span><span class="bar"></span><span aria-hidden="true">5d</span></li>
+        <li style="--h: 8"><span class="vh">Strike 6: 11 days</span><span class="bar"></span><span aria-hidden="true">11d</span></li>
+        <li style="--h: 9"><span class="vh">Strike 7: 21 days</span><span class="bar"></span><span aria-hidden="true">21d</span></li>
+        <li class="cap" style="--h: 9.58"><span class="vh">Strike 8: 32 days, the cap</span><span class="bar"></span><span aria-hidden="true">32d cap</span></li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="feature">
+    <div>
+      <h3>Subnet bans that grow with the swarm</h3>
+      <p>Three banned IPs in one /24 ban the whole /24. When the swarm is wider, the ban grows to a /22, a /20, then a /18.</p>
+    </div>
+    <div class="proof">
+      <ol class="prefixes">
+        <li><span class="prefix">/24</span><span class="track"><span class="bar" style="--w: 12.5%"></span></span><span>3 banned IPs</span></li>
+        <li><span class="prefix">/22</span><span class="track"><span class="bar" style="--w: 25%"></span></span><span>6</span></li>
+        <li><span class="prefix">/20</span><span class="track"><span class="bar" style="--w: 50%"></span></span><span>12</span></li>
+        <li><span class="prefix">/18</span><span class="track"><span class="bar" style="--w: 100%"></span></span><span>24</span></li>
+      </ol>
+    </div>
+  </div>
+</section>

@@ -63,9 +63,68 @@ nav a:hover { color: var(--text); }
 .site-footer a { margin-right: 22px; white-space: nowrap; }
 .site-footer span:last-child a { margin-right: 0; }
 
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Sections and features. */
+.group { border-top: 1px solid var(--line); padding: 72px 0 40px; }
+.intro { color: var(--muted); margin: 0 0 36px; max-width: 34em; }
+.feature { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; padding: 32px 0; border-top: 1px solid var(--line); }
+.group > .intro + .feature { border-top: 0; padding-top: 8px; }
+.feature > * { min-width: 0; }
+.feature p { color: var(--muted); margin: 0; }
+.proof { display: flex; flex-direction: column; gap: 10px; }
+
+/* Code: colour marks meaning. Base text is muted. */
+.k { color: var(--text); }
+.p { color: var(--muted); user-select: none; }
+
+/* The trap demo: three steps, all shown. */
+.trap-demo { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.trap-demo .caption { font: 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+.trap-demo pre { border: 0; border-radius: 0; background: none; padding: 10px 18px; }
+.trap-demo .step + .step { border-top: 1px dashed var(--line); }
+
+/* Strike bars: height on a log scale, one step per doubling. */
+.strikes { list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-end; gap: 8px; height: 140px; font: 11px var(--mono); color: var(--muted); }
+.strikes li { flex: 1; text-align: center; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; height: 100%; }
+.strikes .bar { width: 100%; height: calc((var(--h) - 2.5) * 12%); background: var(--ban); opacity: .6; border-radius: 2px 2px 0 0; }
+.strikes .cap .bar { opacity: 1; }
+.strikes .cap { color: var(--ban); }
+
+/* Prefix bars: width in proportion to the banned IPs. */
+.prefixes { list-style: none; margin: 0; padding: 0; font: 12px var(--mono); color: var(--muted); }
+.prefixes li { display: grid; grid-template-columns: 3em 1fr 7.5em; align-items: center; gap: 12px; padding: 5px 0; }
+.prefix { color: var(--text); }
+.prefixes .bar { display: block; width: var(--w); height: 12px; background: var(--ban); border-radius: 2px; }
+
+/* Nothing extra to run. */
+.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font: 13px var(--mono); }
+.tiles li { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; }
+.tiles del { color: var(--ban); }
+.tiles .kept { border-color: var(--allow); }
+
+/* How to use it. */
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+.steps > li { counter-increment: step; position: relative; padding: 0 0 40px 68px; }
+.steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; color: var(--ban); font: 20px var(--mono); }
+.steps p { color: var(--muted); margin: 0 0 20px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.pair > * { min-width: 0; }
+figure { margin: 0; }
+figcaption { font: 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.more { color: var(--muted); margin: 0; }
+
+/* Limits. */
+.limits { columns: 2; column-gap: 48px; margin: 0; padding-left: 1.1em; }
+.limits li { break-inside: avoid; margin-bottom: 12px; }
+
 @media (max-width: 800px) {
   .wrap { padding: 0 20px; }
   .hero { grid-template-columns: 1fr; padding: 48px 0 56px; }
   h1 { font-size: 30px; }
   nav a { margin-left: 14px; }
+  .group { padding: 48px 0 24px; }
+  .feature, .pair { grid-template-columns: 1fr; gap: 20px; }
+  .limits { columns: 1; }
+  .steps > li { padding-left: 0; padding-top: 56px; }
 }
