@@ -14,7 +14,7 @@ Go 1.27, golangci-lint v2 and yaegi v0.16.3 (the versions Traefik v3.7 uses).
 - `make yaegi_test` — `yaegi test -v .`, the suite under Traefik's plugin interpreter
 - `golangci-lint fmt` — format
 - `make site` — `npm ci` and an Eleventy build of `site/` into `site/_site/`; needs Node 22
-- `make site_serve` — the Eleventy dev server on `SITE_APP_PORT`, or 8080; maelstrom runs the same `npm start` as the `site` service
+- `make site_serve` — the Eleventy dev server on `SITE_APP_PORT`, or 8080, which builds into `site/_serve/`; maelstrom runs the same `npm start` as the `site` service
 
 Without `make`, run the commands directly. `make lint`, `make test` and `make yaegi_test` must pass.
 
@@ -40,7 +40,7 @@ The plugin is one package at the repo root, stdlib only, no `unsafe`, no cgo.
 - `rdap.go` — `rdapClient.lookup` for `ipinfo` (RDAP through rdap.org), `rangeCIDRs`, `vcardField`.
 - `validate.go` — the `add` checks, `parseTTL`, `ruleID`, and `checkLine`, a copy of the plugin's `parseRule`. `testdata/lines.jsonl` and `lines.want` keep the copy in step: change both packages together.
 
-`site/` is the homepage: an Eleventy 3 site with Liquid templates and one stylesheet. `docs/homepage.md` is its design, with screenshots in `site/design/`. `site/go.mod` keeps `site/` out of the Go module zip, so Traefik does not download it. The Yaegi constraints do not apply to it.
+`site/` is the homepage: an Eleventy 3 site with Liquid templates and one stylesheet. `docs/homepage.md` is its design, with screenshots in `site/design/`. `site/src/og.png` is a screenshot of `/og-card.html`, which only the dev server builds. `site/go.mod` keeps `site/` out of the Go module zip, so Traefik does not download it. The Yaegi constraints do not apply to it.
 
 ## Yaegi constraints
 
