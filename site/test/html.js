@@ -4,6 +4,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseDocument, DomUtils } from "htmlparser2";
+import { rewrite } from "../edge/load.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 export const out = join(root, "_site");
@@ -25,10 +26,10 @@ export const files = walk(out).map((path) => "/" + relative(out, path).split(sep
 export const read = (sitePath) => readFileSync(join(out, sitePath));
 export const size = (sitePath) => statSync(join(out, sitePath)).size;
 
-// The file that hosting serves for a site path, or undefined: "/" and
-// "/dir/" serve index.html. S3 does not add ".html" to a bare path.
+// The file that hosting serves for a site path, or undefined. The
+// viewer-request function maps the path to a file; S3 adds nothing.
 export function fileFor(sitePath) {
-  const path = sitePath.endsWith("/") ? sitePath + "index.html" : sitePath;
+  const path = rewrite(sitePath);
   return files.includes(path) ? path : undefined;
 }
 

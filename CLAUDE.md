@@ -14,7 +14,7 @@ Go 1.27, golangci-lint v2 and yaegi v0.16.3 (the versions Traefik v3.7 uses).
 - `make yaegi_test` — `yaegi test -v .`, the suite under Traefik's plugin interpreter
 - `golangci-lint fmt` — format
 - `make site` — `npm ci` and an Eleventy build of `site/` into `site/_site/`; needs Node 22
-- `make site_check` — `make site`, then the site checks in `site/test/` over `site/_site/`. CI runs it
+- `make site_check` — `make site`, then the site checks in `site/test/` over `site/_site/`, and the viewer-request tests in `site/edge/`. CI runs it
 - `make site_serve` — the Eleventy dev server on `SITE_APP_PORT`, or 8080, which builds into `site/_serve/`; maelstrom runs the same `npm start` as the `site` service
 
 Without `make`, run the commands directly. `make lint`, `make test` and `make yaegi_test` must pass.

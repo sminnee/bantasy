@@ -25,7 +25,8 @@ site:
 	rm -rf site/_site
 	npm --prefix site run build
 
-# Builds the homepage, then runs the site checks in site/test/.
+# Builds the homepage, then runs the site checks in site/test/ and the
+# viewer-request tests in site/edge/.
 site_check: site
 	npm --prefix site run check
 
