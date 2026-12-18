@@ -149,7 +149,7 @@ Text on each background must meet WCAG AA contrast. A contrast check in the buil
 
 ### The trap demo
 
-The trap demo sits beside the first feature. It plays three steps in a loop: the request, the 403 with the trap line, then `bantasy unban`. It is the one piece of motion on the page. With `prefers-reduced-motion`, and with no script, it shows all three steps at once.
+The trap demo sits beside the first feature. It plays three steps in a loop: the request, the 403 with the trap line, then `bantasy unban`. Each of the first two steps shows for 1.5 s, and all three hold for 4 s. A Pause button stops the loop and shows all three steps (WCAG 2.2.2). It is the one piece of motion on the page. With `prefers-reduced-motion`, and with no script, it shows all three steps at once and has no button.
 
 ### Layout and behaviour
 

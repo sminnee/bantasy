@@ -7,7 +7,7 @@ if (navigator.clipboard) {
     if (pre.closest(".trap-demo")) continue;
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "copy";
+    button.className = "code-btn";
     button.textContent = "Copy";
     button.addEventListener("click", async () => {
       const code = pre.querySelector("code").cloneNode(true);

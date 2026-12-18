@@ -12,15 +12,22 @@
  "match":"<span class="k">(?i)\\.php($|\\?)</span>","action":"<span class="ban">ban-ip</span>",
  "reason":"PHP scanner","source":"repo"}</code></pre>
       <div class="trap-demo">
-        <p class="caption">A scanner meets a trap rule</p>
+        <p class="caption"><span>A scanner meets a trap rule</span></p>
 <div class="step"><pre class="code"><code><span class="k">GET /wp-login.php</span>
-from    <span class="k">192.0.2.20</span></code></pre></div>
-<div class="step"><pre class="code"><code><span class="ban">403  bantasy.trap</span>
-rule    <span class="k">repo:php-probe</span>
-strike  <span class="k">1</span>
-banned  <span class="k">8 hours, on every route</span></code></pre></div>
+from <span class="k">192.0.2.20</span></code></pre></div>
+<div class="step"><pre class="code"><code><span class="ban">403 Forbidden</span>
+{"event.name":"<span class="ban">bantasy.trap</span>",
+ "client.address":"<span class="k">192.0.2.20</span>",
+ "url.path":"<span class="k">/wp-login.php</span>",
+ "bantasy.rule.id":"<span class="k">repo:php-probe</span>",
+ "bantasy.ban.strikes":<span class="k">1</span>,
+ "bantasy.ban.seconds":<span class="k">28800</span>}</code></pre></div>
 <div class="step"><pre class="code"><code><span class="allow">$ bantasy unban 192.0.2.20</span>
-pardon  <span class="k">ops:pardon:192.0.2.20</span></code></pre></div>
+# the rule it writes to the dynamic rule file
+{"id":"<span class="k">ops:pardon:192.0.2.20</span>","kind":"<span class="k">ip</span>",
+ "match":"<span class="k">192.0.2.20</span>","action":"<span class="allow">pardon</span>",
+ "source":"ops","added":"2026-11-15T03:00:00Z",
+ "expires":"2026-11-16T03:00:00Z"}</code></pre></div>
       </div>
     </div>
   </div>
