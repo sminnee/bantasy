@@ -5,7 +5,7 @@
   "scripts": {
     "build": "eleventy",
     "start": "eleventy --serve --output=_serve",
-    "check": "node --test \"test/*.test.js\""
+    "check": "node --test \"test/*.test.js\" \"edge/*.test.js\""
   },
   "engines": {
     "node": ">=22"
