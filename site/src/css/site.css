@@ -63,6 +63,12 @@ nav a:hover { color: var(--text); }
 .site-footer a { margin-right: 22px; white-space: nowrap; }
 .site-footer span:last-child a { margin-right: 0; }
 
+/* Keyboard focus: red on both themes is over 3:1, the non-text AA limit. */
+:focus-visible { outline: 2px solid var(--ban); outline-offset: 3px; }
+main:focus { outline: none; }
+.skip { position: absolute; left: 16px; top: -100px; z-index: 1; font: 17px var(--sc); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; text-decoration: none; }
+.skip:focus { top: 16px; }
+
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Sections and features. */
