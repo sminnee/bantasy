@@ -8,17 +8,18 @@
 <link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <div class="wrap">
 <header class="site-header">
   <a class="brand" href="/">{% render "d20.liquid", class: "mark" %}<span><span class="ban">ban</span>tasy</span></a>
-  <nav>
+  <nav aria-label="Main">
     <a href="#features">Features</a>
     <a href="#install">Install</a>
     <a href="https://github.com/sminnee/bantasy#readme">Reference</a>
     <a href="https://github.com/sminnee/bantasy">GitHub</a>
   </nav>
 </header>
-<main>
+<main id="main" tabindex="-1">
 {{ content }}
 </main>
 <footer class="site-footer">
@@ -30,6 +31,7 @@
   <span><a href="https://github.com/sminnee/bantasy/blob/main/LICENSE">MIT licence</a> · Sam Minnée</span>
 </footer>
 </div>
+<p class="vh" id="copy-status" aria-live="polite"></p>
 <script type="module" src="/js/copy.js"></script>
 <script type="module" src="/js/trap-demo.js"></script>
 </body>
