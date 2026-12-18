@@ -131,7 +131,7 @@ Dark is the default theme. A light theme follows `prefers-color-scheme`. Colour 
 | `--ban` | `#e85257` | `#c62a2f` | Accent, block, ban, the D20 |
 | `--allow` | `#46a758` | `#2a7e3b` | Allow rule, pardon |
 
-Text on each background must meet WCAG AA contrast. A contrast check in the build is planned.
+Text on each background must meet WCAG AA contrast, 4.5:1. `make site_check` checks each text token on `--bg` and `--surface`, and `--bg` on `--ban`, in both themes.
 
 ### Type
 
@@ -168,6 +168,6 @@ The trap demo sits beside the first feature. It plays three steps in a loop: the
 | Output | `site/_site/` | Plain files that S3 can hold. |
 | Go module | `site/` stays out of the module zip | Traefik downloads the module. The screenshots and the site files must not travel with the plugin. |
 | CSS | One hand-written file with the tokens above | The page is small. No framework. |
-| Checks | A build. A link check, a contrast check and a size check are planned. | Each rule above gets a check. |
+| Checks | `make site_check`: `node:test` files in `site/test/` over the build. They check links, contrast, weight, other hosts and page structure. | Each rule above gets a check. CI runs it. |
 
 Hosting on S3 and CloudFront through `aws-infra` is separate from the local build.

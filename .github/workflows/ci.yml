@@ -71,5 +71,5 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
 
-      - name: Build the homepage
-        run: make site
+      - name: Build and check the homepage
+        run: make site_check
