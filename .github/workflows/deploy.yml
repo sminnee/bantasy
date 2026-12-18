@@ -1,0 +1,42 @@
+name: deploy
+
+# Publishes the homepage to https://bantasy.sminn.ee.
+# Template: aws-infra docs/sites.md, "Publish from the site repo".
+# Trigger only on push to main and workflow_dispatch: other triggers can
+# carry ref refs/heads/main with unmerged code.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: site
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      # Build, then the site checks: a failed check publishes nothing.
+      - run: make site_check
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PUBLISH_ROLE_ARN }}
+          aws-region: ap-southeast-6
+      - run: site/deploy.sh site/_site site/edge/viewer-request.js
+        env:
+          SITE_BUCKET: ${{ vars.SITE_BUCKET }}
+          SITE_DISTRIBUTION_ID: ${{ vars.SITE_DISTRIBUTION_ID }}
+          SITE_VIEWER_REQUEST_FUNCTION: ${{ vars.SITE_VIEWER_REQUEST_FUNCTION }}
