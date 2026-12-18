@@ -168,6 +168,18 @@ The trap demo sits beside the first feature. It plays three steps in a loop: the
 | Output | `site/_site/` | Plain files that S3 can hold. |
 | Go module | `site/` stays out of the module zip | Traefik downloads the module. The screenshots and the site files must not travel with the plugin. |
 | CSS | One hand-written file with the tokens above | The page is small. No framework. |
-| Checks | `make site_check`: `node:test` files in `site/test/` over the build. They check links, contrast, weight, other hosts and page structure. | Each rule above gets a check. CI runs it. |
+| Checks | `make site_check`: `node:test` files in `site/test/` over the build, and the viewer-request tests in `site/edge/`. The site checks cover links, contrast, weight, other hosts and page structure. | Each rule above gets a check. CI runs it, and the deploy runs it before it publishes. |
 
-Hosting on S3 and CloudFront through `aws-infra` is separate from the local build.
+### Publish
+
+`.github/workflows/deploy.yml` publishes the site to `bantasy.sminn.ee` on each push to `main`, and on a manual run. It runs `make site_check`, so a failed check publishes nothing. Then it runs `site/deploy.sh` with the publish role. The script does these steps in this order, and stops at the first failure:
+
+1. Sync `site/_site/` to the bucket, with `--delete`.
+2. Update and publish the viewer-request function from `site/edge/viewer-request.js`.
+3. Invalidate `/*` on the distribution.
+
+The script refuses an empty build directory before step 1. The viewer-request function adds `index.html` to a directory URL. The link check resolves paths with the same function.
+
+When a step after the sync fails, the bucket holds the new files and the old function stays live. Run the workflow again to recover.
+
+The workflow reads its settings from the GitHub Environment `site`: `AWS_PUBLISH_ROLE_ARN`, `SITE_BUCKET`, `SITE_DISTRIBUTION_ID` and `SITE_VIEWER_REQUEST_FUNCTION`. `aws-infra` owns the bucket, the distribution, the function and the role, and gives these values.
