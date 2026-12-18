@@ -1,0 +1,4 @@
+{
+  "url": "https://bantasy.sminn.ee",
+  "description": "bantasy is a behaviour-based banning plugin for Traefik on Kubernetes. A client that probes for /wp-login.php is banned at the edge, and stays out longer each time it comes back."
+}

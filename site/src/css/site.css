@@ -17,8 +17,9 @@
   --body: "IM Fell English", serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
 }
+/* The card page (og-card.liquid) sets class="dark" to keep the dark tokens. */
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not(.dark) {
     --bg: #f6f3ec;
     --surface: #ffffff;
     --line: #ddd8cc;

@@ -1,0 +1,37 @@
+---
+eleventyExcludeFromCollections: true
+---
+{%- comment -%}
+The Open Graph card, the source of og.png. Only `eleventy --serve` builds
+it (og-card.11tydata.js), into _serve/, so _site/ never holds it. After a
+change to the headline or the D20, take the screenshot again with the dev
+server up:
+
+  agent-browser set viewport 1200 630
+  agent-browser open https://<dev host>/og-card.html
+  agent-browser screenshot site/src/og.png
+{%- endcomment -%}
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<title>bantasy card</title>
+<link rel="stylesheet" href="/css/site.css">
+<style>
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  .card { display: grid; grid-template-columns: 400px 1fr; gap: 56px; align-items: center; height: 100%; padding: 0 72px; }
+  .card .die { max-width: none; width: 400px; }
+  .card h1 { font-size: 66px; margin: 0 0 24px; }
+  .card .name { font: 40px var(--head); margin: 0; }
+</style>
+</head>
+<body>
+<div class="card">
+  {% render "d20.liquid", class: "die", text: "BAN" %}
+  <div>
+    <h1>Don’t roll the dice.<br>Block bad actors fast.</h1>
+    <p class="name"><span class="ban">ban</span>tasy</p>
+  </div>
+</div>
+</body>
+</html>

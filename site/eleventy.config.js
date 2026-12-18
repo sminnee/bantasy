@@ -21,6 +21,7 @@ export default function (eleventyConfig) {
   }
   eleventyConfig.addPassthroughCopy({ "src/css": "css" });
   eleventyConfig.addPassthroughCopy({ "src/js": "js" });
+  eleventyConfig.addPassthroughCopy({ "src/og.png": "og.png" });
   eleventyConfig.addPassthroughCopy(fonts);
 
   // Maelstrom gives the dev certificate in .env. Without it, serve HTTP.
