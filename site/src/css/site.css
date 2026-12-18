@@ -79,12 +79,18 @@ nav a:hover { color: var(--text); }
 .p { color: var(--muted); user-select: none; }
 .code-wrap { position: relative; }
 .code-wrap pre { padding-right: 72px; }
-.copy { position: absolute; top: 8px; right: 8px; font: 12px var(--mono); color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
-.copy:hover { color: var(--text); }
+.code-btn { position: absolute; top: 8px; right: 8px; font: 12px var(--mono); color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+.code-btn:hover { color: var(--text); }
 
-/* The trap demo: three steps, all shown. */
+/* The trap demo: all three steps show, until trap-demo.js plays them. */
 .trap-demo { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
-.trap-demo .caption { font: 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+.trap-demo .caption { position: relative; margin: 0; font: 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+.trap-demo .demo-toggle { top: 50%; transform: translateY(-50%); letter-spacing: normal; text-transform: none; }
+.trap-demo .step { transition: opacity .3s; }
+.trap-demo.playing .step { opacity: 0; }
+.trap-demo.playing[data-step="1"] .step:nth-of-type(1),
+.trap-demo.playing[data-step="2"] .step:nth-of-type(-n+2),
+.trap-demo.playing[data-step="3"] .step { opacity: 1; }
 .trap-demo pre { border: 0; border-radius: 0; background: none; padding: 10px 18px; }
 .trap-demo .step + .step { border-top: 1px dashed var(--line); }
 
