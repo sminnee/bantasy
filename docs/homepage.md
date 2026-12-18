@@ -128,7 +128,7 @@ Dark is the default theme. A light theme follows `prefers-color-scheme`. Colour 
 | `--line` | `#262a33` | `#ddd8cc` | Borders, rules |
 | `--text` | `#e6e1d6` | `#1b1d22` | Body, headings |
 | `--muted` | `#9a9ea8` | `#5c606a` | Secondary text |
-| `--ban` | `#e5484d` | `#c62a2f` | Accent, block, ban, the D20 |
+| `--ban` | `#e85257` | `#c62a2f` | Accent, block, ban, the D20 |
 | `--allow` | `#46a758` | `#2a7e3b` | Allow rule, pardon |
 
 Text on each background must meet WCAG AA contrast. A contrast check in the build is planned.
